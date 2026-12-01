@@ -76,6 +76,7 @@ export default function RawMaterialInEntry() {
     const navigate = useNavigate();
 
     const [entryType, setEntryType] = useState('');
+    const [stockMaterials, setStockMaterials] = useState([]);
 
     const [formData, setFormData] = useState({
         date: new Date().toISOString().split('T')[0],
@@ -105,6 +106,24 @@ export default function RawMaterialInEntry() {
         document.addEventListener("mousedown", handleClickOutside);
         return () => document.removeEventListener("mousedown", handleClickOutside);
     }, []);
+
+    useEffect(() => {
+        const fetchStockNames = async () => {
+            try {
+                const token = localStorage.getItem('token');
+                const res = await fetch(`${BACKEND_URL}/api/raw-materials-in/stock`, {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                if (!res.ok) return;
+                const json = await res.json();
+                const list = Array.isArray(json.data || json) ? (json.data || json) : [];
+                setStockMaterials(list);
+            } catch (error) {
+                console.error("Error fetching raw material stock names:", error);
+            }
+        };
+        fetchStockNames();
+    }, [BACKEND_URL]);
 
     const summaryMap = {};
     pendingRecords.forEach(record => {
@@ -348,7 +367,24 @@ export default function RawMaterialInEntry() {
         }
     };
 
-    const currentAutocompleteList = entryType === 'flavor' ? FLAVOR_NAMES : RAW_MATERIALS;
+    const currentAutocompleteList = (() => {
+        const baseList = entryType === 'flavor' ? FLAVOR_NAMES : RAW_MATERIALS;
+        const dynamicNames = stockMaterials
+            .filter(rm => ((rm.category || 'other').toLowerCase() === 'flavor') === (entryType === 'flavor'))
+            .map(rm => rm.materialName)
+            .filter(Boolean);
+
+        const seen = new Set(baseList.map(name => name.trim().toLowerCase()));
+        const merged = [...baseList];
+        for (const name of dynamicNames) {
+            const key = name.trim().toLowerCase();
+            if (!seen.has(key)) {
+                seen.add(key);
+                merged.push(name);
+            }
+        }
+        return merged;
+    })();
 
     return (
         <div className="p-8 max-w-[1400px] mx-auto font-sans  dark:bg-zinc-950 transition-colors duration-300 min-h-screen">
