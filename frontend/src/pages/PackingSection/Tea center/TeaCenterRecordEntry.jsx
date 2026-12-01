@@ -585,27 +585,13 @@ export default function TeaCenterRecordEntry() {
             (rm) => Number(rm.totalQuantity) > 0,
           );
 
-          const flavorsOnly = inStockRawMaterials.filter((rm) => {
-            const matNameStr = (rm.materialName || "").toLowerCase();
-            if (matNameStr.includes("sticker")) return false;
-            return (
-              rm.category === "flavor" ||
-              FLAVOR_NAMES.some((flavor) =>
-                matNameStr.includes(flavor.toLowerCase()),
-              )
-            );
-          });
+          const isFlavorMaterial = (rm) =>
+            (rm.category || "").toLowerCase() === "flavor";
 
-          const packingOnly = inStockRawMaterials.filter((rm) => {
-            const matNameStr = (rm.materialName || "").toLowerCase();
-            if (matNameStr.includes("sticker")) return true;
-            return (
-              rm.category !== "flavor" &&
-              !FLAVOR_NAMES.some((flavor) =>
-                matNameStr.includes(flavor.toLowerCase()),
-              )
-            );
-          });
+          const flavorsOnly = inStockRawMaterials.filter(isFlavorMaterial);
+          const packingOnly = inStockRawMaterials.filter(
+            (rm) => !isFlavorMaterial(rm),
+          );
 
           setAvailableRawStock(flavorsOnly);
           setAvailablePackingStock(packingOnly);
@@ -1861,16 +1847,17 @@ export default function TeaCenterRecordEntry() {
                               }}
                               onKeyDown={(e) => {
                                 if (needsFlavorSelection) {
-                                  const filteredOptions = FLAVOR_NAMES.filter(
-                                    (rm) =>
-                                      rm
+                                  const filteredOptions = availableRawStock
+                                    .filter((rm) =>
+                                      (rm.materialName || "")
                                         .toLowerCase()
                                         .includes(
                                           (
                                             row.rawMaterialName || ""
                                           ).toLowerCase(),
                                         ),
-                                  );
+                                    )
+                                    .map((rm) => rm.materialName);
                                   handleKeyDown(
                                     e,
                                     row.id,
@@ -1891,41 +1878,60 @@ export default function TeaCenterRecordEntry() {
                             {openDropdownId === `rmName-${row.id}` &&
                               needsFlavorSelection && (
                                 <ul className="absolute top-full left-0 right-0 mt-1 bg-white dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 rounded-md shadow-xl z-50 overflow-y-auto max-h-[220px] custom-scrollbar z-20">
-                                  {FLAVOR_NAMES.filter((rm) =>
-                                    rm
-                                      .toLowerCase()
-                                      .includes(
-                                        (
-                                          row.rawMaterialName || ""
-                                        ).toLowerCase(),
-                                      ),
-                                  ).map((rm, idx) => {
-                                    const isFocused =
-                                      focusedOptionIndex === idx;
-                                    return (
-                                      <li
-                                        key={idx}
-                                        ref={isFocused ? activeOptionRef : null}
-                                        onMouseDown={(e) => e.preventDefault()}
-                                        onClick={() => {
-                                          handleItemChange(
-                                            row.id,
-                                            "rawMaterialName",
-                                            rm,
-                                          );
-                                          setOpenDropdownId(null);
-                                          setFocusedOptionIndex(-1);
-                                        }}
-                                        onMouseEnter={() =>
-                                          setFocusedOptionIndex(idx)
-                                        }
-                                        className={`px-4 py-2 text-sm cursor-pointer border-b border-gray-100 dark:border-zinc-700/50 last:border-0 transition-colors
+                                  {(() => {
+                                    const filteredFlavors =
+                                      availableRawStock.filter((rm) =>
+                                        (rm.materialName || "")
+                                          .toLowerCase()
+                                          .includes(
+                                            (
+                                              row.rawMaterialName || ""
+                                            ).toLowerCase(),
+                                          ),
+                                      );
+                                    if (filteredFlavors.length === 0) {
+                                      return (
+                                        <li className="px-4 py-2 text-xs text-red-500 italic">
+                                          No available spicy stock matches.
+                                        </li>
+                                      );
+                                    }
+                                    return filteredFlavors.map((rm, idx) => {
+                                      const isFocused =
+                                        focusedOptionIndex === idx;
+                                      return (
+                                        <li
+                                          key={rm._id || rm.materialName || idx}
+                                          ref={isFocused ? activeOptionRef : null}
+                                          onMouseDown={(e) =>
+                                            e.preventDefault()
+                                          }
+                                          onClick={() => {
+                                            handleItemChange(
+                                              row.id,
+                                              "rawMaterialName",
+                                              rm.materialName,
+                                            );
+                                            setOpenDropdownId(null);
+                                            setFocusedOptionIndex(-1);
+                                          }}
+                                          onMouseEnter={() =>
+                                            setFocusedOptionIndex(idx)
+                                          }
+                                          className={`px-4 py-2 text-sm cursor-pointer border-b border-gray-100 dark:border-zinc-700/50 last:border-0 flex justify-between items-center transition-colors
                                                                                 ${isFocused ? "bg-[#ccfbf1] dark:bg-teal-900/60 text-[#0f766e] dark:text-teal-300 font-bold" : "text-gray-700 dark:text-gray-300 hover:bg-[#f0fdfa] dark:hover:bg-teal-900/30"}`}
-                                      >
-                                        {rm}
-                                      </li>
-                                    );
-                                  })}
+                                        >
+                                          <span>{rm.materialName}</span>
+                                          <span className="text-[10px] text-gray-500 font-semibold">
+                                            {Number(rm.totalQuantity).toFixed(
+                                              2,
+                                            )}{" "}
+                                            {rm.unit || "kg"} avail
+                                          </span>
+                                        </li>
+                                      );
+                                    });
+                                  })()}
                                 </ul>
                               )}
                           </div>

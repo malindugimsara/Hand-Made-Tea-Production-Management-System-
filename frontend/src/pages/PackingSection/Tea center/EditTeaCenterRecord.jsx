@@ -194,14 +194,11 @@ export default function EditTeaCenterRecord() {
                     const rmData = await rmRes.json();
                     const allRawMaterials = Array.isArray(rmData.data || rmData) ? (rmData.data || rmData) : [];
                     
-                    const flavorsOnly = allRawMaterials.filter(rm => 
-                        rm.category === 'flavor' || 
-                        FLAVOR_NAMES.some(flavor => (rm.materialName || '').toLowerCase().includes(flavor.toLowerCase()))
-                    );
-                    const packingOnly = allRawMaterials.filter(rm => 
-                        rm.category !== 'flavor' && 
-                        !FLAVOR_NAMES.some(flavor => (rm.materialName || '').toLowerCase().includes(flavor.toLowerCase()))
-                    );
+                    const isFlavorMaterial = (rm) =>
+                        (rm.category || '').toLowerCase() === 'flavor';
+
+                    const flavorsOnly = allRawMaterials.filter(isFlavorMaterial);
+                    const packingOnly = allRawMaterials.filter(rm => !isFlavorMaterial(rm));
                     
                     setAvailableRawStock(flavorsOnly);
                     setAvailablePackingStock(packingOnly);
@@ -682,13 +679,26 @@ export default function EditTeaCenterRecord() {
                                                     />
                                                     {openDropdownId === `rmName-${row.id}` && isFlavoredUI && (
                                                         <ul className="absolute top-full left-0 right-0 mt-1 bg-white dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 rounded-md shadow-xl z-50 overflow-y-auto max-h-[220px] custom-scrollbar z-20">
-                                                            {FLAVOR_NAMES
-                                                                .filter(rm => rm.toLowerCase().includes((row.rawMaterialName || '').toLowerCase()))
-                                                                .map((rm, idx) => (
-                                                                <li key={idx} onMouseDown={(e) => e.preventDefault()} onClick={() => { handleItemChange(row.id, 'rawMaterialName', rm); setOpenDropdownId(null); }} className="px-4 py-2 text-sm text-gray-700 dark:text-gray-300 hover:bg-[#f0fdfa] dark:hover:bg-teal-900/30 cursor-pointer border-b border-gray-100 dark:border-zinc-700/50 last:border-0">
-                                                                    {rm}
-                                                                </li>
-                                                            ))}
+                                                            {(() => {
+                                                                const filteredFlavors = availableRawStock.filter(rm =>
+                                                                    (rm.materialName || '').toLowerCase().includes((row.rawMaterialName || '').toLowerCase())
+                                                                );
+                                                                if (filteredFlavors.length === 0) {
+                                                                    return (
+                                                                        <li className="px-4 py-2 text-xs text-red-500 italic">
+                                                                            No spicy stock matches.
+                                                                        </li>
+                                                                    );
+                                                                }
+                                                                return filteredFlavors.map((rm, idx) => (
+                                                                    <li key={rm._id || rm.materialName || idx} onMouseDown={(e) => e.preventDefault()} onClick={() => { handleItemChange(row.id, 'rawMaterialName', rm.materialName); setOpenDropdownId(null); }} className="px-4 py-2 text-sm text-gray-700 dark:text-gray-300 hover:bg-[#f0fdfa] dark:hover:bg-teal-900/30 cursor-pointer border-b border-gray-100 dark:border-zinc-700/50 last:border-0 flex justify-between items-center">
+                                                                        <span>{rm.materialName}</span>
+                                                                        <span className="text-[10px] text-gray-500 font-semibold">
+                                                                            {Number(rm.totalQuantity).toFixed(2)} {rm.unit || 'kg'} avail
+                                                                        </span>
+                                                                    </li>
+                                                                ));
+                                                            })()}
                                                         </ul>
                                                     )}
                                                 </div>

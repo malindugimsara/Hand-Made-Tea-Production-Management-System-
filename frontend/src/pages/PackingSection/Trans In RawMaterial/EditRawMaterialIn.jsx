@@ -125,7 +125,7 @@ export default function EditRawMaterialIn() {
             const firstItem = recordData.itemsArray[0];
             if (firstItem.category === 'flavor') {
                 initialType = 'flavor';
-            } else if (FLAVOR_NAMES.some(f => (firstItem.materialName || '').toLowerCase().includes(f.toLowerCase()))) {
+            } else if (!firstItem.category && FLAVOR_NAMES.some(f => (firstItem.materialName || '').toLowerCase().includes(f.toLowerCase()))) {
                 initialType = 'flavor';
             }
         }
