@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
-import { BarChart, Bar, PieChart, Pie, Cell, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
+import { BarChart, Bar, PieChart, Pie, Cell, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import { Calendar, Filter, PieChart as PieChartIcon, BarChart3, Table as TableIcon, Download } from 'lucide-react';
 import toast from 'react-hot-toast';
 import jsPDF from 'jspdf';
@@ -11,7 +11,95 @@ import api from '@/services/api';
 const MAIN_GRADES = ["OP", "OPA", "OP 1", "OP1", "BOP", "BOPF", "BOPF SP", "BOPSP","BOP SP", "BOPA", "BOPF", "FF", "FF SP", "FF EX SP", "FF EX SP 1", "FBOP", "FBOP1", "FBOPF1", "FBOPF", "DUST 1",  "PEKOE", "PEKOE1", "PEKOE 1", "BOP1", "BOP 1", "FF 1", "FBOPF SP",];
 const OFF_GRADES = ["BOP1A","BOP 1 A", "BOP 1A", "DUST", "BT", "BM", "BP", "FNGS"];
 
-const COLORS = ['#0088FE', '#00C49F', '#FFBB28', '#FF8042', '#8b5cf6', '#ec4899', '#10b981', '#f43f5e', '#3b82f6', '#eab308'];
+const COLORS = [
+  '#0088FE', '#00C49F', '#FFBB28', '#FF8042', '#8b5cf6',
+  '#ec4899', '#10b981', '#f43f5e', '#3b82f6', '#eab308',
+  '#06b6d4', '#f97316', '#6366f1', '#14b8a6', '#e11d48',
+  '#84cc16', '#a855f7', '#0ea5e9', '#d97706', '#22c55e'
+];
+
+// Computes collision-free external label positions grouped into left/right columns
+const computePieLabelLayout = (data, cx, cy, outerRadius) => {
+  const totalWeight = data.reduce((sum, item) => sum + (Number(item.weight) || 0), 0);
+  if (totalWeight <= 0 || !cx || !cy || !outerRadius) return {};
+
+  const RADIAN = Math.PI / 180;
+  // Hide external callout labels on tiny slices when crowded; full details remain in the legend & PDF table
+  const minLabelPct = data.length > 14 ? 2.5 : data.length > 9 ? 1.5 : 0;
+  const labelRadius = outerRadius + 14;
+  const minY = Math.max(18, cy - outerRadius - 44);
+  const maxY = Math.min(cy * 2 - 18, cy + outerRadius + 44);
+  const MIN_GAP = 16;
+
+  const left = [];
+  const right = [];
+  let cumAngle = 0;
+
+  data.forEach((item, index) => {
+    const weight = Number(item.weight) || 0;
+    const sliceAngle = (weight / totalWeight) * 360;
+    const midAngle = cumAngle + sliceAngle / 2;
+    cumAngle += sliceAngle;
+
+    const pct = (weight / totalWeight) * 100;
+    if (pct < minLabelPct) return;
+
+    const cos = Math.cos(-midAngle * RADIAN);
+    const sin = Math.sin(-midAngle * RADIAN);
+    const sx = cx + outerRadius * cos;
+    const sy = cy + outerRadius * sin;
+    const mx = cx + labelRadius * cos;
+    const my = cy + labelRadius * sin;
+    const side = cos >= 0 ? 'right' : 'left';
+
+    const entry = { index, sx, sy, mx, my, y: my, side };
+    if (side === 'right') right.push(entry);
+    else left.push(entry);
+  });
+
+  const resolveCollisions = (list) => {
+    list.sort((a, b) => a.y - b.y);
+    for (let i = 1; i < list.length; i++) {
+      if (list[i].y < list[i - 1].y + MIN_GAP) {
+        list[i].y = list[i - 1].y + MIN_GAP;
+      }
+    }
+    if (list.length > 0 && list[list.length - 1].y > maxY) {
+      list[list.length - 1].y = maxY;
+      for (let i = list.length - 2; i >= 0; i--) {
+        if (list[i].y > list[i + 1].y - MIN_GAP) {
+          list[i].y = list[i + 1].y - MIN_GAP;
+        }
+      }
+    }
+    if (list.length > 0 && list[0].y < minY) {
+      list[0].y = minY;
+      for (let i = 1; i < list.length; i++) {
+        if (list[i].y < list[i - 1].y + MIN_GAP) {
+          list[i].y = list[i - 1].y + MIN_GAP;
+        }
+      }
+    }
+  };
+
+  resolveCollisions(left);
+  resolveCollisions(right);
+
+  const positions = {};
+  [...left, ...right].forEach((entry) => {
+    const ex = entry.side === 'right'
+      ? Math.max(entry.mx + 10, cx + 22)
+      : Math.min(entry.mx - 10, cx - 22);
+    positions[entry.index] = {
+      ...entry,
+      ex,
+      textAnchor: entry.side === 'right' ? 'start' : 'end',
+      textX: entry.side === 'right' ? ex + 4 : ex - 4
+    };
+  });
+
+  return positions;
+};
 
 export default function DispatchDashboard() {
   const BACKEND_URL = import.meta.env.VITE_BACKEND_URL;
@@ -41,6 +129,7 @@ export default function DispatchDashboard() {
   // DOM Refs for Chart Export
   const barChartRef = useRef(null);
   const pieChartRef = useRef(null);
+  const pieLabelCacheRef = useRef({ key: '', positions: {} });
   
   // Filters
   const [filters, setFilters] = useState({
@@ -710,15 +799,16 @@ export default function DispatchDashboard() {
           }
         });
 
-        // Use compressed JPEG (0.72 quality) to drastically reduce size
+        // Use compressed JPEG (0.72 quality) to drastically reduce size & preserve aspect ratio (no squishing)
         const imgData = canvas.toDataURL('image/jpeg', 0.72);
-        const imgWidth = 182;
-        let imgHeight = (canvas.height * imgWidth) / canvas.width;
-        if (imgHeight > 95) {
-          imgHeight = 95;
-        }
+        const maxImgWidth = 182;
+        const maxImgHeight = 102;
+        const scale = Math.min(maxImgWidth / canvas.width, maxImgHeight / canvas.height);
+        const imgWidth = canvas.width * scale;
+        const imgHeight = canvas.height * scale;
+        const imgX = (pageWidth - imgWidth) / 2;
 
-        doc.addImage(imgData, 'JPEG', 14, currentY + 3, imgWidth, imgHeight, undefined, 'FAST');
+        doc.addImage(imgData, 'JPEG', imgX, currentY + 3, imgWidth, imgHeight, undefined, 'FAST');
         currentY = currentY + 3 + imgHeight + 6;
 
         // Clean, compact Grade Values Summary Table directly under the Pie Chart
@@ -770,13 +860,23 @@ export default function DispatchDashboard() {
           },
           columnStyles: {
             0: { halign: 'center', cellWidth: 10 },
-            1: { fontStyle: 'bold', cellWidth: 'auto' },
+            1: { fontStyle: 'bold', cellWidth: 'auto', cellPadding: { top: 2.2, right: 2.2, bottom: 2.2, left: 7 } },
             2: { halign: 'center', cellWidth: 28 },
             3: { halign: 'right', cellWidth: 40 },
             4: { halign: 'right', cellWidth: 30 }
           },
           alternateRowStyles: {
             fillColor: [250, 250, 250]
+          },
+          didDrawCell: (data) => {
+            if (data.section === 'body' && data.column.index === 1) {
+              const colorHex = COLORS[data.row.index % COLORS.length];
+              const r = parseInt(colorHex.slice(1, 3), 16);
+              const g = parseInt(colorHex.slice(3, 5), 16);
+              const b = parseInt(colorHex.slice(5, 7), 16);
+              doc.setFillColor(r, g, b);
+              doc.circle(data.cell.x + 3.5, data.cell.y + data.cell.height / 2, 1.4, 'F');
+            }
           }
         });
       }
@@ -995,43 +1095,95 @@ export default function DispatchDashboard() {
 
                 {/* 3. PIE CHART VIEW */}
                 {activeView === 'pie' && (
-                  <div ref={pieChartRef} className="h-[460px] w-full flex items-center justify-center bg-white dark:bg-gray-900 p-2 rounded-xl">
-                    <ResponsiveContainer width="100%" height="100%">
-                      <PieChart>
-                        <Pie
-                          data={chartData}
-                          cx="50%"
-                          cy="42%"
-                          isAnimationActive={false}
-                          labelLine={{ stroke: '#64748b', strokeWidth: 1.2 }}
-                          label={({ name, percentage }) => `${name}: ${percentage}%`}
-                          outerRadius={105}
-                          fill="#8884d8"
-                          dataKey="weight"
+                  <div className="flex flex-col gap-4">
+                    <div ref={pieChartRef} className="h-[360px] sm:h-[420px] w-full flex items-center justify-center bg-white dark:bg-gray-900 p-2 rounded-xl">
+                      <ResponsiveContainer width="100%" height="100%">
+                        <PieChart margin={{ top: 16, right: 16, bottom: 16, left: 16 }}>
+                          <Pie
+                            data={chartData}
+                            cx="50%"
+                            cy="50%"
+                            isAnimationActive={false}
+                            labelLine={false}
+                            label={({ cx, cy, outerRadius, index, name, percentage, fill }) => {
+                              const cacheKey = `${cx}-${cy}-${outerRadius}-${chartData.length}-${summary.total}`;
+                              if (pieLabelCacheRef.current.key !== cacheKey) {
+                                pieLabelCacheRef.current = {
+                                  key: cacheKey,
+                                  positions: computePieLabelLayout(chartData, cx, cy, outerRadius)
+                                };
+                              }
+
+                              const pos = pieLabelCacheRef.current.positions[index];
+                              if (!pos) return null;
+
+                              const isCompact = cx < 230;
+                              const labelText = isCompact ? `${percentage}%` : `${name}: ${percentage}%`;
+
+                              return (
+                                <g>
+                                  <path
+                                    d={`M${pos.sx},${pos.sy} L${pos.mx},${pos.my} L${pos.ex},${pos.y}`}
+                                    stroke="#94a3b8"
+                                    strokeWidth={1.1}
+                                    fill="none"
+                                  />
+                                  <circle cx={pos.sx} cy={pos.sy} r={2} fill={fill} />
+                                  <text
+                                    x={pos.textX}
+                                    y={pos.y}
+                                    textAnchor={pos.textAnchor}
+                                    dominantBaseline="central"
+                                    fill={fill}
+                                    fontSize={isCompact ? 10.5 : 11.5}
+                                    fontWeight={600}
+                                  >
+                                    {labelText}
+                                  </text>
+                                </g>
+                              );
+                            }}
+                            outerRadius="58%"
+                            fill="#8884d8"
+                            dataKey="weight"
+                          >
+                            {chartData.map((entry, index) => (
+                              <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                            ))}
+                          </Pie>
+                          <Tooltip 
+                            formatter={(value, name, props) => [
+                              `${Number(value).toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} Kg (${props.payload?.percentage}%)`,
+                              name
+                            ]} 
+                            contentStyle={{borderRadius: '12px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)'}}
+                          />
+                        </PieChart>
+                      </ResponsiveContainer>
+                    </div>
+
+                    {/* Clean Responsive Legend Grid */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-2 pt-3 border-t border-gray-100 dark:border-gray-800 max-h-[220px] overflow-y-auto custom-scrollbar pr-1">
+                      {chartData.map((item, index) => (
+                        <div
+                          key={item.name}
+                          className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-gray-50 dark:bg-gray-800/60 border border-gray-100 dark:border-gray-800 text-xs"
                         >
-                          {chartData.map((entry, index) => (
-                            <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
-                          ))}
-                        </Pie>
-                        <Tooltip 
-                          formatter={(value) => `${Number(value).toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} Kg`} 
-                          contentStyle={{borderRadius: '12px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)'}}
-                        />
-                        <Legend 
-                          verticalAlign="bottom"
-                          wrapperStyle={{ paddingTop: '8px' }}
-                          formatter={(value) => {
-                            const item = chartData.find(d => d.name === value);
-                            if (!item) return value;
-                            return (
-                              <span style={{ color: '#1f2937', fontSize: '11px', fontWeight: '500', marginRight: '6px' }}>
-                                <strong style={{ color: '#111827' }}>{value}</strong>: {item.weight.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} Kg ({item.percentage}%)
-                              </span>
-                            );
-                          }}
-                        />
-                      </PieChart>
-                    </ResponsiveContainer>
+                          <span
+                            className="w-2.5 h-2.5 rounded-full shrink-0"
+                            style={{ backgroundColor: COLORS[index % COLORS.length] }}
+                          />
+                          <div className="min-w-0 flex-1 flex items-center justify-between gap-2">
+                            <span className="font-bold text-gray-800 dark:text-gray-200 truncate" title={item.name}>
+                              {item.name}
+                            </span>
+                            <span className="text-gray-600 dark:text-gray-400 font-medium whitespace-nowrap">
+                              {item.weight.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} Kg ({item.percentage}%)
+                            </span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
                   </div>
                 )}
               </>
