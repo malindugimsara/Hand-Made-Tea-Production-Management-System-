@@ -1,5 +1,6 @@
 import jwt from 'jsonwebtoken';
 import User from '../models/User.js';
+import { recordActivity } from '../middleware/activityLogger.js';
 
 // Login User
 export const loginUser = async (req, res) => {
@@ -28,6 +29,21 @@ export const loginUser = async (req, res) => {
       { expiresIn: '8h' } // Token expires in 8 hours (revocable anytime via tokenVersion)
     );
 
+    recordActivity({
+      userId: user._id.toString(),
+      username: user.username,
+      role: user.role,
+      action: 'LOGIN',
+      section: 'Auth',
+      module: 'User Login',
+      method: 'POST',
+      endpoint: '/api/auth/login',
+      recordId: user._id.toString(),
+      statusCode: 200,
+      payload: { username: user.username },
+      req,
+    });
+
     res.status(200).json({ 
       message: "Login successful", 
       token, 
@@ -47,6 +63,20 @@ export const logoutUser = async (req, res) => {
   try {
     if (req.user && req.user.id) {
       await User.findByIdAndUpdate(req.user.id, { $inc: { tokenVersion: 1 } });
+      recordActivity({
+        userId: req.user.id,
+        username: req.user.name || 'Unknown',
+        role: req.user.role || 'Unknown',
+        action: 'LOGOUT',
+        section: 'Auth',
+        module: 'User Logout',
+        method: 'POST',
+        endpoint: '/api/auth/logout',
+        recordId: req.user.id,
+        statusCode: 200,
+        payload: null,
+        req,
+      });
     }
     res.status(200).json({ success: true, message: "Logged out successfully. Token invalidated." });
   } catch (error) {

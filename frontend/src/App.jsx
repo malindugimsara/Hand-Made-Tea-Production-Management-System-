@@ -16,6 +16,7 @@ const AdminSettings = lazy(() => import('./pages/Admin/AdminSettings'));
 const DeveloperSection = lazy(() => import('./pages/systerm update/DeveloperSection'));
 const SystemUpdates = lazy(() => import('./pages/systerm update/SystemUpdates'));
 const SystemBackup = lazy(() => import('./pages/systerm update/SystemBackup'));
+const ActivityLogs = lazy(() => import('./pages/systerm update/ActivityLogs'));
 
 const PUBLIC_VAPID_KEY = import.meta.env.VITE_PUBLIC_VAPID_KEY;
 
@@ -41,6 +42,17 @@ const DeveloperRoute = () => {
   if (!token) return <Navigate to="/login" replace />;
   if (role !== 'Developer') {
     toast.error("Access Denied. Restricted to Developers only.");
+    return <Navigate to="/" replace />;
+  }
+  return <Outlet />;
+};
+
+const AdminOrDeveloperRoute = () => {
+  const token = localStorage.getItem('token');
+  const role = localStorage.getItem('userRole') || localStorage.getItem('role');
+  if (!token) return <Navigate to="/login" replace />;
+  if (role !== 'Admin' && role !== 'Developer') {
+    toast.error("Access Denied. Admins and Developers only.");
     return <Navigate to="/" replace />;
   }
   return <Outlet />;
@@ -117,6 +129,11 @@ export default function App() {
           {/* Protected */}
           <Route element={<ProtectedRoute />}>
             <Route path="/admin/settings" element={<AdminSettings />} />
+
+            {/* Admin & Developer Only Routes */}
+            <Route element={<AdminOrDeveloperRoute />}>
+              <Route path="/activity-logs" element={<ActivityLogs />} />
+            </Route>
             
             {/* Developer Only Routes */}
             <Route element={<DeveloperRoute />}>

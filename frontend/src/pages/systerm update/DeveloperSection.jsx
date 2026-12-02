@@ -12,6 +12,7 @@ import SystemUpdates from './SystemUpdates';
 import SystemInvoice from './SystemInvoice';
 import MissingRecords from './MissingRecords';
 import SystemBackup from './SystemBackup';
+import ActivityLogs from './ActivityLogs';
 
 export default function DeveloperSection() {
     const navigate = useNavigate();
@@ -37,6 +38,7 @@ export default function DeveloperSection() {
         { id: 'updates', label: 'System Updates', icon: Wrench },
         { id: 'invoice', label: 'Generate Invoice', icon: Receipt },
         { id: 'audit', label: 'Data Audit (Missing)', icon: FileWarning },
+        { id: 'activity', label: 'Activity Logs', icon: Activity },
         { id: 'backup', label: 'System Backup', icon: Server },
     ];
 
@@ -241,6 +243,12 @@ export default function DeveloperSection() {
                     {activeTab === 'audit' && (
                         <div className="animate-in fade-in slide-in-from-bottom-4 duration-300 h-full w-full">
                             <MissingRecords />
+                        </div>
+                    )}
+
+                    {activeTab === 'activity' && (
+                        <div className="animate-in fade-in slide-in-from-bottom-4 duration-300 h-full w-full">
+                            <ActivityLogs embedded />
                         </div>
                     )}
 
