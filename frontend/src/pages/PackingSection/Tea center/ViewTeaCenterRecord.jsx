@@ -39,7 +39,7 @@ const getTeaColor = (product) => {
     if (p.includes('golden') || p.includes('turmeric')) return 'bg-yellow-200 dark:bg-yellow-900/40 text-yellow-900 dark:text-yellow-200 border-yellow-300 dark:border-yellow-800/50';
     if (p.includes('orange') || p.includes('cinnamon')) return 'bg-orange-100 dark:bg-orange-900/30 text-orange-800 dark:text-orange-200 border-orange-200 dark:border-orange-800/50';
     if (p.includes('black') || p.includes('pepar')) return 'bg-zinc-200 dark:bg-zinc-800 text-zinc-800 dark:text-zinc-200 border-zinc-300 dark:border-zinc-700';
-    if (p.includes('lemangrass') || p.includes('green')) return 'bg-green-100 dark:bg-green-900/30 text-green-800 dark:text-green-200 border-green-200 dark:border-green-800/50';
+    if (p.includes('lemangrass') || p.includes('green') || p.includes('ganpower')) return 'bg-green-100 dark:bg-green-900/30 text-green-800 dark:text-green-200 border-green-200 dark:border-green-800/50';
     if (p.includes('premium')) return 'bg-rose-100 dark:bg-rose-900/30 text-rose-800 dark:text-rose-200 border-rose-200 dark:border-rose-800/50';
     if (p.includes('awrudu') || p.includes('awuru')) return 'bg-fuchsia-100 dark:bg-fuchsia-900/30 text-fuchsia-800 dark:text-fuchsia-200 border-fuchsia-200 dark:border-fuchsia-800/50';
     if (p.includes('slim beauty')) return 'bg-fuchsia-200 dark:bg-fuchsia-900/40 text-fuchsia-900 dark:text-fuchsia-200 border-fuchsia-300 dark:border-fuchsia-800/50';
@@ -72,7 +72,7 @@ const getPdfTeaColor = (product) => {
     if (p.includes('golden') || p.includes('turmeric')) return { fillColor: [253, 224, 71], textColor: [113, 63, 18] };
     if (p.includes('orange') || p.includes('cinnamon')) return { fillColor: [255, 237, 213], textColor: [154, 52, 18] };
     if (p.includes('black') || p.includes('pepar')) return { fillColor: [228, 228, 231], textColor: [39, 39, 42] };
-    if (p.includes('lemangrass') || p.includes('green')) return { fillColor: [220, 252, 231], textColor: [22, 101, 52] };
+    if (p.includes('lemangrass') || p.includes('green') || p.includes('ganpower')) return { fillColor: [220, 252, 231], textColor: [22, 101, 52] };
     if (p.includes('premium')) return { fillColor: [255, 228, 230], textColor: [159, 18, 57] }; 
     if (p.includes('awrudu') || p.includes('awuru')) return { fillColor: [250, 232, 255], textColor: [134, 25, 143] }; 
     if (p.includes('slim beauty')) return { fillColor: [245, 208, 254], textColor: [112, 26, 117] };
@@ -100,7 +100,7 @@ const TEA_TYPES = [
     "Lemongrass - Green Tea", "Mint - Green Tea", "Soursop - Green Tea", "Moringa - Green Tea", "Curry Leaves - Green Tea", "Heen Bovitiya - Green Tea", "Gotukola - Green Tea", "Jasmin - Green Tea",
     "Silver Tips", "Golden Tips", "Flower", "Chakra",
     "Pekoe", "Rose Tea", "Ceylon Premium - FF", "Ceylon Premium - FF SP", "OP", "Hibiscus", "Ceylon Supreme", "FBOP",
-    "OPA", "BOP", "Pink Tea", "OP 1", "FF EX SP", "White Tea", "Purple Tea", "Slim Beauty", "Vita Glow", "Silver Green", "Green Tea T/B", "Black Pepper", "Cinnamon Stick", "Turmeric"
+    "OPA", "BOP", "Pink Tea", "OP 1", "FF EX SP", "White Tea", "Purple Tea", "Slim Beauty", "Vita Glow", "Silver Green", "Green Tea T/B", "Black Pepper", "Cinnamon Stick", "Turmeric", "Ganpower"
 ];
 
 export default function ViewTeaCenterRecords() {

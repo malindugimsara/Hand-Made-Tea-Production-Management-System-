@@ -26,7 +26,7 @@ const getBaseTeaGrade = (productName) => {
         "silver green": "Silver Green", "premium": "Premium", "ceylon premium": "FF", "black pepper": "Black Pepper",
         "black pepar": "Black Pepper", "cinnamon stick": "Cinnamon Stick", "turmeric": "Turmeric", "silver tips": "Silver Tips",
         "golden tips": "Golden Tips", "flower": "Flower", "chakra": "Chakra", 
-        "dust": "Dust", "dust 1": "Dust 1"
+        "dust": "Dust", "dust 1": "Dust 1", "ganpower": "Ganpower"
     };
 
     if (p === "pitigala tea bags") return "Black Tea T/B";
