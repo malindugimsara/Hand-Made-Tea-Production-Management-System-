@@ -8,6 +8,7 @@ import mongoSanitize from 'express-mongo-sanitize';
 import cron from 'node-cron'; 
 import { verifyToken, authorizeSection } from './middleware/auth.js'; 
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js'; 
+import { activityLogger } from './middleware/activityLogger.js';
 
 // --- Import the automated BM logic ---
 import { updateBMStockLogic } from './localsale/controllers/monthlyBalanceController.js'; 
@@ -66,6 +67,7 @@ import systemReportRouter from './system-report/routes/systemUpdateRoutes.js';
 import systemInvoiceRoute from './system-report/routes/systemInvoiceRoutes.js';
 import auditRoutes from './system-report/routes/auditRoutes.js';
 import backupRouter from './system-report/routes/backupRoutes.js';
+import activityLogRouter from './system-report/routes/activityLogRoutes.js';
 import { performNativeBackup } from './system-report/controllers/backupController.js';
 
 dotenv.config();
@@ -121,6 +123,9 @@ app.use(bodyParser.json());
 
 // Sanitize user-supplied data to prevent MongoDB Operator Injection
 app.use(mongoSanitize());
+
+// Global non-blocking Activity Logger for authenticated mutations
+app.use(activityLogger);
 
 // Connect to MongoDB
 mongoose.connect(process.env.MONGO_URL).then(() => {
@@ -215,6 +220,7 @@ app.use('/api/system-updates', systemReportRouter);
 app.use('/api/system-invoices', systemInvoiceRoute);
 app.use('/api/system-audit', auditRoutes);
 app.use('/api/backup', backupRouter);
+app.use('/api/activity-logs', activityLogRouter);
 
 // 404 handler for undefined routes
 app.use(notFoundHandler);

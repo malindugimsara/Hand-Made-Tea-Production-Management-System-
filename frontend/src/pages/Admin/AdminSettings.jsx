@@ -3,10 +3,11 @@ import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { 
     Settings, Users, UserPlus, ShieldAlert, LogOut, LayoutGrid, 
-    ChevronDown, Leaf, Package, Factory, Store, ClipboardList 
+    ChevronDown, Leaf, Package, Factory, Store, ClipboardList, Activity 
 } from 'lucide-react';
 import ManageUsers from './ManageUsers'; 
 import CreateUserForm from './CreateUserForm'; 
+import ActivityLogs from '../systerm update/ActivityLogs';
 
 export default function AdminSettings() {
     const navigate = useNavigate();
@@ -158,6 +159,17 @@ export default function AdminSettings() {
                         <UserPlus size={18} /> Create New User
                     </button>
 
+                    <button
+                        onClick={() => setActiveTab('activity')}
+                        className={`flex items-center gap-3 px-4 py-3.5 rounded-xl font-bold transition-all ${
+                            activeTab === 'activity'
+                                ? 'bg-[#1B6A31] text-white shadow-md'
+                                : 'bg-white dark:bg-zinc-900 text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-zinc-800 border border-gray-200 dark:border-zinc-800'
+                        }`}
+                    >
+                        <Activity size={18} /> Activity Logs
+                    </button>
+
                     <div className="mt-4 p-4 bg-orange-50 dark:bg-orange-950/30 border border-orange-200 dark:border-orange-900/50 rounded-xl text-orange-800 dark:text-orange-300 text-xs font-semibold leading-relaxed">
                         <ShieldAlert size={16} className="mb-2" />
                         Admin settings modify core system access. Assign user permissions carefully.
@@ -168,6 +180,7 @@ export default function AdminSettings() {
                 <div className="flex-1 bg-white dark:bg-zinc-900 rounded-2xl shadow-sm border border-gray-200 dark:border-zinc-800 p-4 md:p-8 min-h-[600px]">
                     {activeTab === 'manage' && <ManageUsers />}
                     {activeTab === 'create' && <CreateUserForm onSuccess={() => setActiveTab('manage')} />}
+                    {activeTab === 'activity' && <ActivityLogs embedded />}
                 </div>
             </div>
         </div>
