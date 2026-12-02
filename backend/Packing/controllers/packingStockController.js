@@ -117,7 +117,7 @@ const getBaseTeaGrade = (productName) => {
         "silver green": "Silver Green", "premium": "Premium", "ceylon premium": "FF", "black pepper": "Black Pepper",
         "black pepar": "Black Pepper", "cinnamon stick": "Cinnamon Stick", "turmeric": "Turmeric", "silver tips": "Silver Tips",
         "golden tips": "Golden Tips", "flower": "Flower", "chakra": "Chakra", "green tea": "Green Tea",
-        "pitigala tea bags": "Black Tea T/B", "green tea bag (25)": "Green Tea T/B"
+        "pitigala tea bags": "Black Tea T/B", "green tea bag (25)": "Green Tea T/B", "ganpower": "Ganpower"
     };
 
     if (bopf.includes(p)) return "BOPF";

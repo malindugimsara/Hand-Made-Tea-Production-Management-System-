@@ -23,7 +23,8 @@ export const getBaseTeaGrade = (productName) => {
         "purple pack": "Purple Tea", "slim beauty": "Slim Beauty", "slim beauty can": "Slim Beauty", "vita glow": "Vita Glow",
         "silver green": "Silver Green", "premium": "Premium", "ceylon premium": "FF", "black pepper": "Black Pepper",
         "black pepar": "Black Pepper", "cinnamon stick": "Cinnamon Stick", "turmeric": "Turmeric", "silver tips": "Silver Tips",
-        "golden tips": "Golden Tips", "flower": "Flower", "chakra": "Chakra", "green tea": "Green Tea"
+        "golden tips": "Golden Tips", "flower": "Flower", "chakra": "Chakra", "green tea": "Green Tea",
+        "ganpower": "Ganpower"
     };
 
     if (bopf.includes(p)) return "BOPF";
@@ -56,7 +57,7 @@ const getTeaColor = (product) => {
     if (p.includes('mint')) return 'bg-[#ccfbf1] text-teal-900 border-teal-400';
     if (p.includes('lime')) return 'bg-[#ecfccb] text-lime-900 border-lime-400';
     if (p.includes('moringa') || p.includes('curry') || p.includes('gotukola')) return 'bg-[#d1fae5] text-emerald-900 border-emerald-400';
-    if (p.includes('soursop') || p.includes('lemongrass') || p.includes('green')) return 'bg-[#bbf7d0] text-green-900 border-green-400';
+    if (p.includes('soursop') || p.includes('lemongrass') || p.includes('green') || p.includes('ganpower')) return 'bg-[#bbf7d0] text-green-900 border-green-400';
     if (p.includes('purple')) return 'bg-[#e9d5ff] text-purple-900 border-purple-400'; 
     if (p.includes('silver')) return 'bg-[#e2e8f0] text-slate-800 border-slate-400';
     if (p.includes('white')) return 'bg-gray-100 text-gray-800 border-gray-300';
@@ -97,7 +98,7 @@ const TEA_TYPES = [
     "Lemongrass - Green Tea", "Mint - Green Tea", "Soursop - Green Tea", "Moringa - Green Tea", "Curry Leaves - Green Tea", "Heen Bovitiya - Green Tea", "Gotukola - Green Tea", "Jasmin - Green Tea",
     "Silver Tips", "Golden Tips", "Flower", "Chakra",
     "Pekoe", "Rose Tea", "Ceylon Premium - FF", "Ceylon Premium - FF SP", "OP", "Hibiscus", "Ceylon Supreme", "FBOP",
-    "OPA", "BOP", "Pink Tea", "OP 1", "FF EX SP", "White Tea", "Purple Tea", "Slim Beauty", "Vita Glow", "Silver Green", "Green Tea T/B", "Black Pepper", "Cinnamon Stick", "Turmeric"
+    "OPA", "BOP", "Pink Tea", "OP 1", "FF EX SP", "White Tea", "Purple Tea", "Slim Beauty", "Vita Glow", "Silver Green", "Green Tea T/B", "Black Pepper", "Cinnamon Stick", "Turmeric", "Ganpower"
 ];
 
 const PACKAGING_TYPES = [
@@ -146,7 +147,22 @@ export default function EditTeaCenterRecord() {
 
     // --- Dropdown States ---
     const [openDropdownId, setOpenDropdownId] = useState(null);
-    const dropdownRefs = useRef({}); 
+    const dropdownRefs = useRef({});
+
+    const productOptions = React.useMemo(() => {
+        const baseOnlyGrades = new Set(["bopf", "bopf sp", "pekoe 1", "ff"]);
+        const seen = new Set(TEA_TYPES.map(t => t.trim().toLowerCase()));
+        const extraFromStock = availableTeaStock
+            .map(s => s.productName?.trim())
+            .filter(name => {
+                if (!name) return false;
+                const key = name.toLowerCase();
+                if (seen.has(key) || baseOnlyGrades.has(key)) return false;
+                seen.add(key);
+                return true;
+            });
+        return [...TEA_TYPES, ...extraFromStock];
+    }, [availableTeaStock]);
 
     // Handle outside click for the custom dropdown
     useEffect(() => {
@@ -585,7 +601,7 @@ export default function EditTeaCenterRecord() {
                                                     
                                                     {openDropdownId === `product-${row.id}` && (
                                                         <ul className="absolute top-full left-0 right-0 mt-1 bg-white dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 rounded-md shadow-xl z-50 overflow-y-auto max-h-[220px] custom-scrollbar">
-                                                            {TEA_TYPES
+                                                            {productOptions
                                                                 .filter(tea => tea.toLowerCase().includes(row.product.toLowerCase()))
                                                                 .map((tea, idx) => (
                                                                 <li 

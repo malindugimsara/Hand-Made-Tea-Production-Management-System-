@@ -174,6 +174,7 @@ export const getBaseTeaGrade = (productName) => {
     flower: "Flower",
     chakra: "Chakra",
     "green tea": "Green Tea",
+    ganpower: "Ganpower",
   };
 
   if (bopf.includes(p)) return "BOPF";
@@ -240,7 +241,7 @@ const getTeaColor = (product) => {
   if (p.includes("lime")) return "bg-[#ecfccb] text-lime-900 border-lime-400";
   if (p.includes("moringa") || p.includes("curry") || p.includes("gotukola"))
     return "bg-[#d1fae5] text-emerald-900 border-emerald-400";
-  if (p.includes("soursop") || p.includes("lemongrass") || p.includes("green"))
+  if (p.includes("soursop") || p.includes("lemongrass") || p.includes("green") || p.includes("ganpower"))
     return "bg-[#bbf7d0] text-green-900 border-green-400";
   if (p.includes("purple"))
     return "bg-[#e9d5ff] text-purple-900 border-purple-400";
@@ -351,6 +352,7 @@ const TEA_TYPES = [
   "Gift Pack",
   "Cardamom",
   "English Afternoon",
+  "Ganpower",
 ];
 
 const PACKAGING_TYPES = [
@@ -627,6 +629,22 @@ export default function TeaCenterRecordEntry() {
     (sum, item) => sum + (item.totalQuantity || 0),
     0,
   );
+
+  // Merge static TEA_TYPES with any newly added standalone teas in availableTeaStock
+  const productOptions = React.useMemo(() => {
+    const baseOnlyGrades = new Set(["bopf", "bopf sp", "pekoe 1", "ff"]);
+    const seen = new Set(TEA_TYPES.map((t) => t.trim().toLowerCase()));
+    const extraFromStock = availableTeaStock
+      .map((s) => s.productName?.trim())
+      .filter((name) => {
+        if (!name) return false;
+        const key = name.toLowerCase();
+        if (seen.has(key) || baseOnlyGrades.has(key)) return false;
+        seen.add(key);
+        return true;
+      });
+    return [...TEA_TYPES, ...extraFromStock];
+  }, [availableTeaStock]);
 
   const handleKeyDown = (
     e,
@@ -1527,7 +1545,7 @@ export default function TeaCenterRecordEntry() {
                                 setFocusedOptionIndex(-1);
                               }}
                               onKeyDown={(e) => {
-                                const filteredOptions = TEA_TYPES.filter(
+                                const filteredOptions = productOptions.filter(
                                   (tea) =>
                                     tea
                                       .toLowerCase()
@@ -1549,7 +1567,7 @@ export default function TeaCenterRecordEntry() {
 
                             {openDropdownId === `product-${row.id}` && (
                               <ul className="absolute top-full left-0 right-0 mt-1 bg-white dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 rounded-md shadow-xl z-50 overflow-y-auto max-h-[220px] custom-scrollbar">
-                                {TEA_TYPES.filter((tea) =>
+                                {productOptions.filter((tea) =>
                                   tea
                                     .toLowerCase()
                                     .includes(
