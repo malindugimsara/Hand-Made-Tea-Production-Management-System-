@@ -75,62 +75,71 @@ export default function GreenLeafMonthlyRanking() {
         : [];
 
       // Calculate Stats Helper
+      // Calculate Stats Helper
       const processStats = (recordsList, pdfTotalsList, monthStr) => {
         const [yearS, monthS] = monthStr.split("-");
         const daysInM = new Date(yearS, monthS, 0).getDate();
 
         const routeMap = {};
+        const dailyRecordsMap = {};
+
         routeOptions.forEach((r) => {
           routeMap[r.key] = { totalKg: 0, bKg: 0, bbKg: 0, pKg: 0 };
+          dailyRecordsMap[r.key] = {};
+          for (let day = 1; day <= daysInM; day++) {
+            dailyRecordsMap[r.key][day] = {
+              totalLeafQty: 0,
+              bestPct: 0,
+              belowBestPct: 0,
+              poorPct: 0,
+            };
+          }
         });
 
+        // 1. Aggregate all records per route/day (matching WeightAverage)
+        recordsList.forEach((rec) => {
+          if (!rec.date || !rec.factorySample?.isEntered) return;
+
+          const recRouteKey = (rec.route || "").split(" - ")[0].toLowerCase();
+          const day = parseInt(rec.date.split("-")[2], 10);
+
+          if (dailyRecordsMap[recRouteKey] && dailyRecordsMap[recRouteKey][day]) {
+            const netDailyTotalKg = (Number(rec.totalLeafQtyKg) || 0) * 0.97;
+            dailyRecordsMap[recRouteKey][day].totalLeafQty += netDailyTotalKg;
+            dailyRecordsMap[recRouteKey][day].bestPct = Math.round(Number(rec.factorySample.bestPct) || 0);
+            dailyRecordsMap[recRouteKey][day].belowBestPct = Math.round(Number(rec.factorySample.belowBestPct) || 0);
+            dailyRecordsMap[recRouteKey][day].poorPct = Math.round(Number(rec.factorySample.poorPct) || 0);
+          }
+        });
+
+        // 2. Map saved PDF totals
         const pdfMap = {};
         pdfTotalsList.forEach((item) => {
           if (!pdfMap[item.routeKey]) pdfMap[item.routeKey] = {};
           pdfMap[item.routeKey][item.day] = item.totalKg;
         });
 
-        // Loop daily entries
+        // 3. Calculate monthly totals (always include PDF totals even without a matched record)
         for (let day = 1; day <= daysInM; day++) {
-          const dateStr = `${monthStr}-${String(day).padStart(2, "0")}`;
-
           routeOptions.forEach((r) => {
-            const matchedRecord = recordsList.find((rec) => {
-              const recRouteKey = (rec.route || "")
-                .split(" - ")[0]
-                .toLowerCase();
-              return (
-                rec.date === dateStr &&
-                recRouteKey === r.key &&
-                rec.factorySample?.isEntered
-              );
-            });
+            const dayData = dailyRecordsMap[r.key][day];
+            const dailyTotal =
+              pdfMap[r.key] && pdfMap[r.key][day] !== undefined
+                ? pdfMap[r.key][day]
+                : dayData.totalLeafQty;
 
-            // Priority: PDF Total -> Record Total (with 3% deduction)
-            let dailyTotal = 0;
-            if (pdfMap[r.key] && pdfMap[r.key][day] !== undefined) {
-              dailyTotal = pdfMap[r.key][day];
-            } else if (matchedRecord) {
-              dailyTotal = (Number(matchedRecord.totalLeafQtyKg) || 0) * 0.97;
-            }
-
-            if (dailyTotal > 0 && matchedRecord) {
-              const bPct = Number(matchedRecord.factorySample.bestPct) || 0;
-              const bbPct =
-                Number(matchedRecord.factorySample.belowBestPct) || 0;
-              const pPct = Number(matchedRecord.factorySample.poorPct) || 0;
-
+            if (dailyTotal > 0) {
               routeMap[r.key].totalKg += dailyTotal;
-              routeMap[r.key].bKg += dailyTotal * (bPct / 100);
-              routeMap[r.key].bbKg += dailyTotal * (bbPct / 100);
-              routeMap[r.key].pKg += dailyTotal * (pPct / 100);
+              routeMap[r.key].bKg += dailyTotal * (dayData.bestPct / 100);
+              routeMap[r.key].bbKg += dailyTotal * (dayData.belowBestPct / 100);
+              routeMap[r.key].pKg += dailyTotal * (dayData.poorPct / 100);
             }
           });
         }
 
         const items = routeOptions.map((r) => {
           const d = routeMap[r.key];
-          
+
           const rawBest = d.totalKg > 0 ? (d.bKg / d.totalKg) * 100 : 0;
           const rawBb = d.totalKg > 0 ? (d.bbKg / d.totalKg) * 100 : 0;
           const rawPoor = d.totalKg > 0 ? (d.pKg / d.totalKg) * 100 : 0;
@@ -141,7 +150,7 @@ export default function GreenLeafMonthlyRanking() {
 
           if (d.totalKg > 0) {
             let diff = 100 - (bestPct + bbPct + poorPct);
-            
+
             while (diff !== 0) {
               const remBest = rawBest - bestPct;
               const remBb = rawBb - bbPct;
@@ -173,9 +182,9 @@ export default function GreenLeafMonthlyRanking() {
             routeKey: r.key,
             displayName: r.display,
             totalKg: d.totalKg,
-            bestPct,
-            bbPct,
-            poorPct,
+            bestPct: d.totalKg > 0 ? bestPct : 0,
+            bbPct: d.totalKg > 0 ? bbPct : 0,
+            poorPct: d.totalKg > 0 ? poorPct : 0,
             bKg: d.bKg,
             bbKg: d.bbKg,
             pKg: d.pKg,
@@ -192,10 +201,7 @@ export default function GreenLeafMonthlyRanking() {
         sorted.forEach((item, idx) => {
           if (idx > 0) {
             const prev = sorted[idx - 1];
-            if (
-              item.bestPct === prev.bestPct &&
-              item.poorPct === prev.poorPct
-            ) {
+            if (item.bestPct === prev.bestPct && item.poorPct === prev.poorPct) {
               item.rank = prev.rank;
             } else {
               item.rank = rank;
@@ -261,387 +267,387 @@ export default function GreenLeafMonthlyRanking() {
   };
 
   const getPdfHeaders = () => {
-  if (!reportData) return [];
-
-  return [
-    [
-      {
-        content: "ROUTE",
-        rowSpan: 2,
-        styles: {
-          valign: "middle",
-          halign: "center",
-          fillColor: [220, 252, 231],
-          textColor: [20, 83, 45],
-          fontStyle: "bold",
-          fontSize: 10,
-          lineWidth: 0.5,
-          lineColor: [187, 247, 208],
-        },
-      },
-      {
-        content: "TOTAL GREEN LEAF\n(KG)",
-        rowSpan: 2,
-        styles: {
-          valign: "middle",
-          halign: "center",
-          fillColor: [220, 252, 231],
-          textColor: [20, 83, 45],
-          fontStyle: "bold",
-          fontSize: 10,
-          lineWidth: 0.5,
-          lineColor: [187, 247, 208],
-        },
-      },
-
-      // Quality Group
-      {
-        content: "LEAF QUALITY DISTRIBUTION",
-        colSpan: 3,
-        styles: {
-          valign: "middle",
-          halign: "center",
-          fillColor: [241, 245, 249],
-          textColor: [51, 65, 85],
-          fontStyle: "bold",
-          fontSize: 9,
-          lineWidth: 0.5,
-          lineColor: [187, 247, 208],
-        },
-      },
-
-      // Ranking Group
-      {
-        content: "ROUTE RANKING",
-        colSpan: 2,
-        styles: {
-          valign: "middle",
-          halign: "center",
-          fillColor: [241, 245, 249],
-          textColor: [20, 83, 45],
-          fontStyle: "bold",
-          fontSize: 9,
-          lineWidth: 0.5,
-          lineColor: [187, 247, 208],
-        },
-      },
-    ],
-
-    [
-      {
-        content: "BEST\n%",
-        styles: {
-          valign: "middle",
-          halign: "center",
-          fillColor: [219, 234, 254],
-          textColor: [30, 64, 175],
-          fontStyle: "bold",
-          fontSize: 9,
-          lineWidth: 0.5,
-          lineColor: [187, 247, 208],
-
-        },
-      },
-      {
-        content: "B.BEST\n%",
-        styles: {
-          valign: "middle",
-          halign: "center",
-          fillColor: [254, 249, 195],
-          textColor: [0, 0, 14],
-          fontStyle: "bold",
-          fontSize: 9,
-          lineWidth: 0.5,
-          lineColor: [187, 247, 208],
-
-        },
-      },
-      {
-        content: "POOR\n%",
-        styles: {
-          valign: "middle",
-          halign: "center",
-          fillColor: [254, 226, 226],
-          textColor: [153, 27, 27],
-          fontStyle: "bold",
-          fontSize: 9,
-          lineWidth: 0.5,
-          lineColor: [187, 247, 208],
-
-        },
-      },
-      {
-        content: `CURRENT\n${reportData.currentMonthName}`,
-        styles: {
-          valign: "middle",
-          halign: "center",
-          fillColor: [220, 252, 231],
-          textColor: [20, 83, 45],
-          fontStyle: "bold",
-          fontSize: 8.5,
-          lineWidth: 0.5,
-          lineColor: [187, 247, 208],
-        },
-      },
-      {
-        content: `PREVIOUS\n${reportData.prevMonthName}`,
-        styles: {
-          valign: "middle",
-          halign: "center",
-          fillColor: [241, 245, 249],
-          textColor: [71, 85, 105],
-          fontStyle: "bold",
-          fontSize: 8.5,
-          lineWidth: 0.5,
-          lineColor: [187, 247, 208],
-        },
-      },
-    ],
-  ];
-};
-
-const getPdfData = () => {
-  if (!reportData) return [];
-
-  const rows = reportData.currentStats.items.map((it, index) => {
-    const isTopThree = it.rank <= 3;
+    if (!reportData) return [];
 
     return [
-      // Route
+      [
+        {
+          content: "ROUTE",
+          rowSpan: 2,
+          styles: {
+            valign: "middle",
+            halign: "center",
+            fillColor: [220, 252, 231],
+            textColor: [20, 83, 45],
+            fontStyle: "bold",
+            fontSize: 10,
+            lineWidth: 0.5,
+            lineColor: [187, 247, 208],
+          },
+        },
+        {
+          content: "TOTAL GREEN LEAF\n(KG)",
+          rowSpan: 2,
+          styles: {
+            valign: "middle",
+            halign: "center",
+            fillColor: [220, 252, 231],
+            textColor: [20, 83, 45],
+            fontStyle: "bold",
+            fontSize: 10,
+            lineWidth: 0.5,
+            lineColor: [187, 247, 208],
+          },
+        },
+
+        // Quality Group
+        {
+          content: "LEAF QUALITY DISTRIBUTION",
+          colSpan: 3,
+          styles: {
+            valign: "middle",
+            halign: "center",
+            fillColor: [241, 245, 249],
+            textColor: [51, 65, 85],
+            fontStyle: "bold",
+            fontSize: 9,
+            lineWidth: 0.5,
+            lineColor: [187, 247, 208],
+          },
+        },
+
+        // Ranking Group
+        {
+          content: "ROUTE RANKING",
+          colSpan: 2,
+          styles: {
+            valign: "middle",
+            halign: "center",
+            fillColor: [241, 245, 249],
+            textColor: [20, 83, 45],
+            fontStyle: "bold",
+            fontSize: 9,
+            lineWidth: 0.5,
+            lineColor: [187, 247, 208],
+          },
+        },
+      ],
+
+      [
+        {
+          content: "BEST\n%",
+          styles: {
+            valign: "middle",
+            halign: "center",
+            fillColor: [219, 234, 254],
+            textColor: [30, 64, 175],
+            fontStyle: "bold",
+            fontSize: 9,
+            lineWidth: 0.5,
+            lineColor: [187, 247, 208],
+
+          },
+        },
+        {
+          content: "B.BEST\n%",
+          styles: {
+            valign: "middle",
+            halign: "center",
+            fillColor: [254, 249, 195],
+            textColor: [0, 0, 14],
+            fontStyle: "bold",
+            fontSize: 9,
+            lineWidth: 0.5,
+            lineColor: [187, 247, 208],
+
+          },
+        },
+        {
+          content: "POOR\n%",
+          styles: {
+            valign: "middle",
+            halign: "center",
+            fillColor: [254, 226, 226],
+            textColor: [153, 27, 27],
+            fontStyle: "bold",
+            fontSize: 9,
+            lineWidth: 0.5,
+            lineColor: [187, 247, 208],
+
+          },
+        },
+        {
+          content: `CURRENT\n${reportData.currentMonthName}`,
+          styles: {
+            valign: "middle",
+            halign: "center",
+            fillColor: [220, 252, 231],
+            textColor: [20, 83, 45],
+            fontStyle: "bold",
+            fontSize: 8.5,
+            lineWidth: 0.5,
+            lineColor: [187, 247, 208],
+          },
+        },
+        {
+          content: `PREVIOUS\n${reportData.prevMonthName}`,
+          styles: {
+            valign: "middle",
+            halign: "center",
+            fillColor: [241, 245, 249],
+            textColor: [71, 85, 105],
+            fontStyle: "bold",
+            fontSize: 8.5,
+            lineWidth: 0.5,
+            lineColor: [187, 247, 208],
+          },
+        },
+      ],
+    ];
+  };
+
+  const getPdfData = () => {
+    if (!reportData) return [];
+
+    const rows = reportData.currentStats.items.map((it, index) => {
+      const isTopThree = it.rank <= 3;
+
+      return [
+        // Route
+        {
+          content: it.displayName.toUpperCase(),
+          styles: {
+            halign: "center",
+            valign: "middle",
+            fontStyle: "bold",
+            textColor: [31, 41, 55],
+            fillColor: index % 2 === 0 ? [255, 255, 255] : [248, 250, 252],
+            fontSize: 9.5,
+          },
+        },
+
+        // Total Green Leaf
+        {
+          content: it.totalKg.toLocaleString("en-US", {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2,
+          }),
+          styles: {
+            halign: "center",
+            valign: "middle",
+            fontStyle: "bold",
+            textColor: [17, 24, 39],
+            fillColor: index % 2 === 0 ? [255, 255, 255] : [248, 250, 252],
+            fontSize: 9.5,
+          },
+        },
+
+        // Best
+        {
+          content: `${it.bestPct}`,
+          styles: {
+            halign: "center",
+            valign: "middle",
+            fontStyle: "bold",
+            textColor: [30, 64, 175],
+            fillColor: [239, 246, 255],
+            fontSize: 9.5,
+          },
+        },
+
+        // Below Best
+        {
+          content: `${it.bbPct}`,
+          styles: {
+            halign: "center",
+            valign: "middle",
+            fontStyle: "bold",
+            textColor: [161, 98, 7],
+            fillColor: [254, 252, 232],
+            fontSize: 9.5,
+          },
+        },
+
+        // Poor
+        {
+          content: `${it.poorPct}`,
+          styles: {
+            halign: "center",
+            valign: "middle",
+            fontStyle: "bold",
+            textColor: [185, 28, 28],
+            fillColor: [254, 242, 242],
+            fontSize: 9.5,
+          },
+        },
+
+        // Current Rank
+        {
+          content: isTopThree
+            ? `${it.rank}`
+            : `${it.rank}`,
+          styles: {
+            halign: "center",
+            valign: "middle",
+            fontStyle: "bold",
+            textColor: isTopThree
+              ? [185, 28, 28]
+              : [22, 101, 52],
+            fillColor: isTopThree
+              ? [236, 252, 203]
+              : [248, 250, 252],
+            fontSize: 12,
+          },
+        },
+
+        // Previous Rank
+        {
+          content: `${it.prevRank}`,
+          styles: {
+            halign: "center",
+            valign: "middle",
+            fontStyle: "bold",
+            textColor: [55, 65, 81],
+            fillColor: [248, 250, 252],
+            fontSize: 10,
+          },
+        },
+      ];
+    });
+
+    // ==========================================
+    // THIS MONTH AVERAGE
+    // ==========================================
+    rows.push([
       {
-        content: it.displayName.toUpperCase(),
+        content: "THIS MONTH AVERAGE",
+        colSpan: 2,
         styles: {
-          halign: "center",
+          halign: "left",
           valign: "middle",
           fontStyle: "bold",
-          textColor: [31, 41, 55],
-          fillColor: index % 2 === 0 ? [255, 255, 255] : [248, 250, 252],
+          textColor: [20, 83, 45],
+          fillColor: [220, 252, 231],
           fontSize: 9.5,
         },
       },
 
-      // Total Green Leaf
       {
-        content: it.totalKg.toLocaleString("en-US", {
-          minimumFractionDigits: 2,
-          maximumFractionDigits: 2,
-        }),
-        styles: {
-          halign: "center",
-          valign: "middle",
-          fontStyle: "bold",
-          textColor: [17, 24, 39],
-          fillColor: index % 2 === 0 ? [255, 255, 255] : [248, 250, 252],
-          fontSize: 9.5,
-        },
-      },
-
-      // Best
-      {
-        content: `${it.bestPct}`,
+        content: reportData.currentStats.avgBest.toString(),
         styles: {
           halign: "center",
           valign: "middle",
           fontStyle: "bold",
           textColor: [30, 64, 175],
-          fillColor: [239, 246, 255],
-          fontSize: 9.5,
+          fillColor: [220, 252, 231],
+          fontSize: 10,
         },
       },
 
-      // Below Best
       {
-        content: `${it.bbPct}`,
+        content: reportData.currentStats.avgBelow.toString(),
         styles: {
           halign: "center",
           valign: "middle",
           fontStyle: "bold",
           textColor: [161, 98, 7],
-          fillColor: [254, 252, 232],
-          fontSize: 9.5,
+          fillColor: [220, 252, 231],
+          fontSize: 10,
         },
       },
 
-      // Poor
       {
-        content: `${it.poorPct}`,
+        content: reportData.currentStats.avgPoor.toString(),
         styles: {
           halign: "center",
           valign: "middle",
           fontStyle: "bold",
           textColor: [185, 28, 28],
-          fillColor: [254, 242, 242],
+          fillColor: [220, 252, 231],
+          fontSize: 10,
+        },
+      },
+
+      {
+        content: "",
+        colSpan: 2,
+        styles: {
+          fillColor: [220, 252, 231],
+        },
+      },
+    ]);
+
+    // ==========================================
+    // PREVIOUS MONTH
+    // ==========================================
+    rows.push([
+      {
+        content: "PREVIOUS MONTH",
+        colSpan: 2,
+        styles: {
+          halign: "left",
+          valign: "middle",
+          fontStyle: "bold",
+          textColor: [71, 85, 105],
+          fillColor: [241, 245, 249],
           fontSize: 9.5,
         },
       },
 
-      // Current Rank
       {
-        content: isTopThree
-          ? `${it.rank}`
-          : `${it.rank}`,
+        content: reportData.prevStats.avgBest.toString(),
         styles: {
           halign: "center",
           valign: "middle",
           fontStyle: "bold",
-          textColor: isTopThree
-            ? [185, 28, 28]
-            : [22, 101, 52],
-          fillColor: isTopThree
-            ? [236, 252, 203]
-            : [248, 250, 252],
-          fontSize: 12,
-        },
-      },
-
-      // Previous Rank
-      {
-        content: `${it.prevRank}`,
-        styles: {
-          halign: "center",
-          valign: "middle",
-          fontStyle: "bold",
-          textColor: [55, 65, 81],
-          fillColor: [248, 250, 252],
+          textColor: [30, 64, 175],
+          fillColor: [241, 245, 249],
           fontSize: 10,
         },
       },
-    ];
-  });
 
-  // ==========================================
-  // THIS MONTH AVERAGE
-  // ==========================================
-  rows.push([
-    {
-      content: "THIS MONTH AVERAGE",
-      colSpan: 2,
-      styles: {
-        halign: "left",
-        valign: "middle",
-        fontStyle: "bold",
-        textColor: [20, 83, 45],
-        fillColor: [220, 252, 231],
-        fontSize: 9.5,
+      {
+        content: reportData.prevStats.avgBelow.toString(),
+        styles: {
+          halign: "center",
+          valign: "middle",
+          fontStyle: "bold",
+          textColor: [161, 98, 7],
+          fillColor: [241, 245, 249],
+          fontSize: 10,
+        },
       },
-    },
 
-    {
-      content: reportData.currentStats.avgBest.toString(),
-      styles: {
-        halign: "center",
-        valign: "middle",
-        fontStyle: "bold",
-        textColor: [30, 64, 175],
-        fillColor: [220, 252, 231],
-        fontSize: 10,
+      {
+        content: reportData.prevStats.avgPoor.toString(),
+        styles: {
+          halign: "center",
+          valign: "middle",
+          fontStyle: "bold",
+          textColor: [185, 28, 28],
+          fillColor: [241, 245, 249],
+          fontSize: 10,
+        },
       },
-    },
 
-    {
-      content: reportData.currentStats.avgBelow.toString(),
-      styles: {
-        halign: "center",
-        valign: "middle",
-        fontStyle: "bold",
-        textColor: [161, 98, 7],
-        fillColor: [220, 252, 231],
-        fontSize: 10,
+      {
+        content: "",
+        colSpan: 2,
+        styles: {
+          fillColor: [241, 245, 249],
+        },
       },
-    },
+    ]);
 
-    {
-      content: reportData.currentStats.avgPoor.toString(),
-      styles: {
-        halign: "center",
-        valign: "middle",
-        fontStyle: "bold",
-        textColor: [185, 28, 28],
-        fillColor: [220, 252, 231],
-        fontSize: 10,
-      },
-    },
-
-    {
-      content: "",
-      colSpan: 2,
-      styles: {
-        fillColor: [220, 252, 231],
-      },
-    },
-  ]);
-
-  // ==========================================
-  // PREVIOUS MONTH
-  // ==========================================
-  rows.push([
-    {
-      content: "PREVIOUS MONTH",
-      colSpan: 2,
-      styles: {
-        halign: "left",
-        valign: "middle",
-        fontStyle: "bold",
-        textColor: [71, 85, 105],
-        fillColor: [241, 245, 249],
-        fontSize: 9.5,
-      },
-    },
-
-    {
-      content: reportData.prevStats.avgBest.toString(),
-      styles: {
-        halign: "center",
-        valign: "middle",
-        fontStyle: "bold",
-        textColor: [30, 64, 175],
-        fillColor: [241, 245, 249],
-        fontSize: 10,
-      },
-    },
-
-    {
-      content: reportData.prevStats.avgBelow.toString(),
-      styles: {
-        halign: "center",
-        valign: "middle",
-        fontStyle: "bold",
-        textColor: [161, 98, 7],
-        fillColor: [241, 245, 249],
-        fontSize: 10,
-      },
-    },
-
-    {
-      content: reportData.prevStats.avgPoor.toString(),
-      styles: {
-        halign: "center",
-        valign: "middle",
-        fontStyle: "bold",
-        textColor: [185, 28, 28],
-        fillColor: [241, 245, 249],
-        fontSize: 10,
-      },
-    },
-
-    {
-      content: "",
-      colSpan: 2,
-      styles: {
-        fillColor: [241, 245, 249],
-      },
-    },
-  ]);
-
-  return rows;
-};
+    return rows;
+  };
   const uniqueCode = `MAR/${selectedMonth.replace(/-/g, "")}`;
 
   return (
     <div className="p-4 sm:p-8 max-w-[1200px] mx-auto min-h-screen bg-slate-50 dark:bg-zinc-950 font-sans transition-colors">
       {/* --- HEADER --- */}
       <div className="mb-5 md:mb-8 flex flex-col gap-4 sm:gap-5 bg-white dark:bg-zinc-900 p-4 sm:p-5 rounded-2xl shadow-sm border border-gray-200 dark:border-zinc-800">
-        
+
         {/* 💡 Title Part (Top) */}
         <div className="w-full text-center sm:text-left border-b border-gray-100 dark:border-zinc-800 pb-3 sm:pb-4">
           <h2 className="text-xl sm:text-2xl font-bold text-green-800 dark:text-green-500 flex items-center justify-center sm:justify-start gap-2">
@@ -654,7 +660,7 @@ const getPdfData = () => {
 
         {/* 💡 Controls Part (Below Title) */}
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-end gap-3 w-full">
-          
+
           <div className="relative flex-1 sm:flex-none w-full sm:w-auto">
             <Calendar size={18} className="absolute left-3 top-3 text-green-600 dark:text-green-500" />
             <input
@@ -720,7 +726,7 @@ const getPdfData = () => {
             <div className="w-full overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm dark:border-zinc-800 dark:bg-zinc-950">
               {/* Table Header / Title */}
               <div className="flex items-center justify-between border-b border-gray-200 bg-gradient-to-r from-green-50 to-white px-6 py-4 dark:border-zinc-800 dark:from-green-950/30 dark:to-zinc-950">
-                
+
 
                 <div className="flex items-center gap-2 rounded-full bg-green-100 px-3 py-1.5 text-xs font-bold text-green-700 dark:bg-green-900/40 dark:text-green-400">
                   <span className="h-2 w-2 rounded-full bg-green-500"></span>
@@ -816,8 +822,8 @@ const getPdfData = () => {
                     "
                       >
                         {/* Route */}
-                        <td className="px-5 py-3.5 text-center">                        
-                              {stat.displayName}
+                        <td className="px-5 py-3.5 text-center">
+                          {stat.displayName}
                         </td>
 
                         {/* Total KG */}
@@ -857,46 +863,45 @@ const getPdfData = () => {
 
                         {/* Current Rank */}
                         <td className="relative border-l border-gray-200 bg-green-50 px-4 py-3.5 dark:border-zinc-800 dark:bg-green-950/30">
-                            <div className="flex items-center justify-center w-full">
-                                
-                                <span
-                                className={`
+                          <div className="flex items-center justify-center w-full">
+
+                            <span
+                              className={`
                                     flex h-9 min-w-9 items-center justify-center rounded-xl
                                     text-base font-black shadow-sm 
-                                    ${
-                                    stat.rank === 1
-                                        ? "bg-yellow-400 text-white "
-                                        : stat.rank === 2
-                                        ? "bg-gray-300 text-gray-800"
-                                        : stat.rank === 3
-                                            ? "bg-orange-400 text-white"
-                                            : "bg-green-200 text-green-900 dark:bg-green-900/60 dark:text-green-300"
-                                    }
+                                    ${stat.rank === 1
+                                  ? "bg-yellow-400 text-white "
+                                  : stat.rank === 2
+                                    ? "bg-gray-300 text-gray-800"
+                                    : stat.rank === 3
+                                      ? "bg-orange-400 text-white"
+                                      : "bg-green-200 text-green-900 dark:bg-green-900/60 dark:text-green-300"
+                                }
                                 `}
-                                >
-                                {stat.rank}
-                                </span>
+                            >
+                              {stat.rank}
+                            </span>
 
-                                {stat.rank === 1 && (
-                                <span className="absolute right-4 text-base" title="1st Place">
-                                    🥇
-                                </span>
-                                )}
+                            {stat.rank === 1 && (
+                              <span className="absolute right-4 text-base" title="1st Place">
+                                🥇
+                              </span>
+                            )}
 
-                                {stat.rank === 2 && (
-                                <span className="absolute right-4 text-base" title="2nd Place">
-                                    🥈
-                                </span>
-                                )}
+                            {stat.rank === 2 && (
+                              <span className="absolute right-4 text-base" title="2nd Place">
+                                🥈
+                              </span>
+                            )}
 
-                                {stat.rank === 3 && (
-                                <span className="absolute right-4 text-base" title="3rd Place">
-                                    🥉
-                                </span>
-                                )}
+                            {stat.rank === 3 && (
+                              <span className="absolute right-4 text-base" title="3rd Place">
+                                🥉
+                              </span>
+                            )}
 
-                            </div>
-                            </td>
+                          </div>
+                        </td>
 
                         {/* Previous Rank */}
                         <td className="border-l border-gray-200 px-4 py-3.5 dark:border-zinc-800">
@@ -904,13 +909,12 @@ const getPdfData = () => {
                             className={`
                         inline-flex h-8 min-w-8 items-center justify-center
                         rounded-lg px-2 text-sm font-bold
-                        ${
-                          stat.prevRank < stat.rank
-                            ? "bg-red-50 text-red-600 dark:bg-red-950/30 dark:text-red-400"
-                            : stat.prevRank > stat.rank
-                              ? "bg-green-50 text-green-600 dark:bg-green-950/30 dark:text-green-400"
-                              : "bg-gray-100 text-gray-600 dark:bg-zinc-800 dark:text-gray-400"
-                        }
+                        ${stat.prevRank < stat.rank
+                                ? "bg-red-50 text-red-600 dark:bg-red-950/30 dark:text-red-400"
+                                : stat.prevRank > stat.rank
+                                  ? "bg-green-50 text-green-600 dark:bg-green-950/30 dark:text-green-400"
+                                  : "bg-gray-100 text-gray-600 dark:bg-zinc-800 dark:text-gray-400"
+                              }
                         `}
                           >
                             {stat.prevRank}
