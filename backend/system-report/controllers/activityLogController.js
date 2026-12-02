@@ -56,14 +56,18 @@ export const getActivityLogs = async (req, res) => {
       }
     }
 
-    // Pass only pagination parameters to paginate.js so string regex/date overrides do not collide with Date TTL field
+    const isExportAll = req.query.all === 'true';
+
+    // Pass only pagination/export parameters to paginate.js so string regex/date overrides do not collide with Date TTL field
     const paginatedReq = {
       ...req,
-      query: {
-        page: page || '1',
-        limit: limit || '25',
-        paginate: 'true',
-      },
+      query: isExportAll
+        ? { all: 'true' }
+        : {
+            page: page || '1',
+            limit: limit || '25',
+            paginate: 'true',
+          },
     };
 
     return await paginate(ActivityLog, paginatedReq, res, {
@@ -72,6 +76,8 @@ export const getActivityLogs = async (req, res) => {
       sort: { createdAt: -1 },
       defaultLimit: 25,
       maxLimit: 100,
+      safeUnpaginatedLimit: 2000,
+      wrapSuccessData: true,
     });
   } catch (error) {
     console.error('Error fetching activity logs:', error);
