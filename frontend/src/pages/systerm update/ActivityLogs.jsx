@@ -14,7 +14,10 @@ import {
   Clock,
   User,
   Layers,
+  FileDown,
 } from 'lucide-react';
+import jsPDF from 'jspdf';
+import autoTable from 'jspdf-autotable';
 import api from '@/services/api';
 
 const ACTION_BADGE_MAP = {
@@ -45,6 +48,7 @@ export default function ActivityLogs({ embedded = false }) {
 
   const [logs, setLogs] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [downloadingPdf, setDownloadingPdf] = useState(false);
   const [selectedLog, setSelectedLog] = useState(null);
 
   // Filter options from backend
@@ -70,14 +74,28 @@ export default function ActivityLogs({ embedded = false }) {
     hasPrevPage: false,
   });
 
-  // Guard standalone access to Admin & Developer only
+  // Guard standalone access to Developer role only
   useEffect(() => {
     const currentRole = localStorage.getItem('userRole') || localStorage.getItem('role') || '';
-    if (currentRole !== 'Admin' && currentRole !== 'Developer') {
-      toast.error('Access Denied. Admins and Developers only.');
+    if (currentRole !== 'Developer') {
+      toast.error('Access Denied. Restricted to Developers only.');
       navigate('/', { replace: true });
     }
   }, [navigate]);
+
+  const buildFilterParams = useCallback(
+    (extraParams = {}) => {
+      const params = new URLSearchParams(extraParams);
+      if (search.trim()) params.set('search', search.trim());
+      if (actionFilter !== 'ALL') params.set('action', actionFilter);
+      if (sectionFilter !== 'ALL') params.set('section', sectionFilter);
+      if (usernameFilter.trim()) params.set('username', usernameFilter.trim());
+      if (startDate) params.set('startDate', startDate);
+      if (endDate) params.set('endDate', endDate);
+      return params;
+    },
+    [search, actionFilter, sectionFilter, usernameFilter, startDate, endDate]
+  );
 
   const fetchFilterMetadata = useCallback(async () => {
     try {
@@ -96,18 +114,11 @@ export default function ActivityLogs({ embedded = false }) {
     async (targetPage = page) => {
       setLoading(true);
       try {
-        const params = new URLSearchParams({
+        const params = buildFilterParams({
           page: String(targetPage),
           limit: '25',
           paginate: 'true',
         });
-
-        if (search.trim()) params.set('search', search.trim());
-        if (actionFilter !== 'ALL') params.set('action', actionFilter);
-        if (sectionFilter !== 'ALL') params.set('section', sectionFilter);
-        if (usernameFilter.trim()) params.set('username', usernameFilter.trim());
-        if (startDate) params.set('startDate', startDate);
-        if (endDate) params.set('endDate', endDate);
 
         const res = await api.get(`/api/activity-logs?${params.toString()}`);
         if (!res.ok) {
@@ -125,8 +136,173 @@ export default function ActivityLogs({ embedded = false }) {
         setLoading(false);
       }
     },
-    [page, search, actionFilter, sectionFilter, usernameFilter, startDate, endDate]
+    [page, buildFilterParams]
   );
+
+  const handleDownloadPDF = async () => {
+    if (downloadingPdf) return;
+    setDownloadingPdf(true);
+    const toastId = toast.loading('Generating Activity Log PDF...');
+
+    try {
+      const params = buildFilterParams({ all: 'true' });
+      const res = await api.get(`/api/activity-logs?${params.toString()}`);
+      if (!res.ok) {
+        throw new Error('Failed to fetch logs for PDF export');
+      }
+      const json = await res.json();
+      const exportLogs = json.data || [];
+
+      if (exportLogs.length === 0) {
+        toast.error('No activity logs available to export.', { id: toastId });
+        return;
+      }
+
+      const doc = new jsPDF('landscape');
+      const pageWidth = doc.internal.pageSize.getWidth();
+      const pageHeight = doc.internal.pageSize.getHeight();
+
+      try {
+        const logoRes = await fetch('/logo.png');
+        if (logoRes.ok) {
+          const blob = await logoRes.blob();
+          const dataUrl = await new Promise((resolve) => {
+            const reader = new FileReader();
+            reader.onloadend = () => resolve(reader.result);
+            reader.readAsDataURL(blob);
+          });
+          doc.addImage(dataUrl, 'PNG', 14, 10, 22, 22, '', 'FAST');
+        }
+      } catch {
+        // Logo optional
+      }
+
+      doc.setFontSize(17);
+      doc.setTextColor(27, 106, 49);
+      doc.setFont(undefined, 'bold');
+      doc.text('ATHUKORALA GROUP (PVT) LTD', 40, 17);
+
+      doc.setFontSize(13);
+      doc.setTextColor(40, 40, 40);
+      doc.text('SYSTEM ACTIVITY LOG REPORT', 40, 24);
+
+      const filterParts = [];
+      if (actionFilter !== 'ALL') filterParts.push(`Action: ${actionFilter}`);
+      if (sectionFilter !== 'ALL') filterParts.push(`Section: ${sectionFilter}`);
+      if (usernameFilter) filterParts.push(`User: ${usernameFilter}`);
+      if (startDate || endDate) filterParts.push(`Date: ${startDate || '...'} to ${endDate || '...'}`);
+      if (search.trim()) filterParts.push(`Search: "${search.trim()}"`);
+
+      const subtitle =
+        filterParts.length > 0
+          ? `Filters — ${filterParts.join(' | ')}`
+          : `All Recent Activities (${exportLogs.length} records)`;
+
+      doc.setFontSize(9.5);
+      doc.setTextColor(90, 90, 90);
+      doc.setFont(undefined, 'normal');
+      doc.text(subtitle, 40, 30);
+
+      const now = new Date();
+      doc.setFontSize(8);
+      doc.setTextColor(130, 130, 130);
+      doc.text(`Generated: ${now.toLocaleString('en-LK')}`, pageWidth - 14, 18, { align: 'right' });
+      doc.text(`Total Exported: ${exportLogs.length}`, pageWidth - 14, 24, { align: 'right' });
+
+      const tableRows = exportLogs.map((log) => [
+        formatDateTime(log.createdAt),
+        log.username || '—',
+        log.role || '—',
+        log.action || '—',
+        log.section || '—',
+        log.module || '—',
+        `${log.method || ''} ${log.endpoint || ''}`.trim(),
+        log.recordId || '—',
+        log.ipAddress || '—',
+      ]);
+
+      const actionPdfStyles = {
+        CREATE: { fillColor: [209, 250, 229], textColor: [6, 95, 70] },
+        UPDATE: { fillColor: [254, 243, 199], textColor: [146, 64, 14] },
+        DELETE: { fillColor: [254, 226, 226], textColor: [153, 27, 27] },
+        LOGIN: { fillColor: [219, 234, 254], textColor: [30, 64, 175] },
+        LOGOUT: { fillColor: [241, 245, 249], textColor: [51, 65, 85] },
+      };
+
+      autoTable(doc, {
+        startY: 38,
+        head: [['Timestamp', 'User', 'Role', 'Action', 'Section', 'Module', 'Endpoint', 'Record ID', 'IP Address']],
+        body: tableRows,
+        theme: 'grid',
+        headStyles: {
+          fillColor: [27, 106, 49],
+          textColor: 255,
+          fontSize: 8,
+          fontStyle: 'bold',
+          halign: 'center',
+        },
+        bodyStyles: {
+          fontSize: 7.5,
+          textColor: [35, 35, 35],
+          cellPadding: 2.2,
+          overflow: 'linebreak',
+        },
+        columnStyles: {
+          0: { cellWidth: 34 },
+          1: { cellWidth: 24, fontStyle: 'bold' },
+          2: { cellWidth: 20, halign: 'center' },
+          3: { cellWidth: 18, halign: 'center', fontStyle: 'bold' },
+          4: { cellWidth: 24 },
+          5: { cellWidth: 32 },
+          6: { cellWidth: 56 },
+          7: { cellWidth: 36 },
+          8: { cellWidth: 25 },
+        },
+        didParseCell: (data) => {
+          if (data.section === 'body' && data.column.index === 3) {
+            const act = String(data.cell.raw || '').toUpperCase();
+            if (actionPdfStyles[act]) {
+              data.cell.styles.fillColor = actionPdfStyles[act].fillColor;
+              data.cell.styles.textColor = actionPdfStyles[act].textColor;
+            }
+          }
+        },
+      });
+
+      const finalUserName = localStorage.getItem('username') || localStorage.getItem('userName') || 'Developer';
+      let finalY = (doc.lastAutoTable?.finalY || 45) + 14;
+      if (finalY > pageHeight - 25) {
+        doc.addPage();
+        finalY = 25;
+      }
+
+      doc.setFontSize(9);
+      doc.setTextColor(100, 100, 100);
+      doc.text(`Generated By: (Developer)`, 14, finalY);
+
+      const pageCount = doc.internal.getNumberOfPages();
+      for (let i = 1; i <= pageCount; i++) {
+        doc.setPage(i);
+        doc.setFontSize(8);
+        doc.setTextColor(128, 128, 128);
+        doc.text(
+          `Page ${i} of ${pageCount} - Generated by Unified Management System`,
+          pageWidth / 2,
+          pageHeight - 8,
+          { align: 'center' }
+        );
+      }
+
+      const dateTag = new Date().toISOString().split('T')[0];
+      doc.save(`System_Activity_Logs_${dateTag}.pdf`);
+      toast.success('Activity Log PDF downloaded!', { id: toastId });
+    } catch (err) {
+      console.error('Activity Log PDF export error:', err);
+      toast.error(err.message || 'Failed to generate PDF', { id: toastId });
+    } finally {
+      setDownloadingPdf(false);
+    }
+  };
 
   useEffect(() => {
     fetchFilterMetadata();
@@ -173,6 +349,16 @@ export default function ActivityLogs({ embedded = false }) {
             <ShieldCheck size={14} /> 180-Day Auto-Retention
           </span>
           <button
+            type="button"
+            onClick={handleDownloadPDF}
+            disabled={downloadingPdf || loading || pagination.total === 0}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-blue-50 hover:bg-blue-100 dark:bg-blue-900/30 dark:hover:bg-blue-900/50 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800/50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            <FileDown size={14} />
+            {downloadingPdf ? 'Generating PDF...' : 'Download PDF'}
+          </button>
+          <button
+            type="button"
             onClick={() => {
               fetchFilterMetadata();
               fetchLogs(page);

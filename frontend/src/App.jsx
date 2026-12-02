@@ -47,17 +47,6 @@ const DeveloperRoute = () => {
   return <Outlet />;
 };
 
-const AdminOrDeveloperRoute = () => {
-  const token = localStorage.getItem('token');
-  const role = localStorage.getItem('userRole') || localStorage.getItem('role');
-  if (!token) return <Navigate to="/login" replace />;
-  if (role !== 'Admin' && role !== 'Developer') {
-    toast.error("Access Denied. Admins and Developers only.");
-    return <Navigate to="/" replace />;
-  }
-  return <Outlet />;
-};
-
 export default function App() {
   const [showNotificationBtn, setShowNotificationBtn] = useState(false);
 
@@ -129,17 +118,13 @@ export default function App() {
           {/* Protected */}
           <Route element={<ProtectedRoute />}>
             <Route path="/admin/settings" element={<AdminSettings />} />
-
-            {/* Admin & Developer Only Routes */}
-            <Route element={<AdminOrDeveloperRoute />}>
-              <Route path="/activity-logs" element={<ActivityLogs />} />
-            </Route>
             
             {/* Developer Only Routes */}
             <Route element={<DeveloperRoute />}>
               <Route path="/developer-section" element={<DeveloperSection />} />
               <Route path="/system-updates" element={<SystemUpdates />} />
               <Route path="/system-backup" element={<SystemBackup />} />
+              <Route path="/activity-logs" element={<ActivityLogs />} />
             </Route>
             
             {HandmadeRoutes()}
