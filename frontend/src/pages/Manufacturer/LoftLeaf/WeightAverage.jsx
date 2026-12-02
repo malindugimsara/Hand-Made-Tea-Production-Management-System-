@@ -137,15 +137,17 @@ export default function WeightAverage() {
             const upperText = fullText.toUpperCase();
             const cleanText = upperText.replace(/\s+/g, ''); 
 
-            if (cleanText.includes("KALUARACHCHI")) routeKey = "c1";
-            else if (cleanText.includes("DARMAKEERTHI")) routeKey = "c2";
-            else if (cleanText.includes("KWWPKUMARA")) routeKey = "c3";
-            else if (cleanText.includes("MADUSHANKA")) routeKey = "c4";
-            else if (cleanText.includes("CHANDRAKUMARA")) routeKey = "c5";
-            else if (cleanText.includes("JAYASINGHA") || cleanText.includes("JAYASINGHE")) routeKey = "c7";
-            else if (cleanText.includes("SAMPATH")) routeKey = "c8";
-            else if (cleanText.includes("ADPKUMARA")) routeKey = "fa";
+            // 1. Primary: Match explicit ROUTE NAME header in the PDF (avoids collector name collisions)
+            if (/ROUTENAME:?MATHTHAKA/.test(cleanText)) routeKey = "c1";
+            else if (/ROUTENAME:?WALALLAWITA/.test(cleanText)) routeKey = "c2";
+            else if (/ROUTENAME:?(PALAWATTA|PELAWATHTHA)/.test(cleanText)) routeKey = "c3";
+            else if (/ROUTENAME:?POLGAMPALA/.test(cleanText)) routeKey = "c4";
+            else if (/ROUTENAME:?MANAMPITA/.test(cleanText)) routeKey = "c5";
+            else if (/ROUTENAME:?GANEGODA/.test(cleanText)) routeKey = "c7";
+            else if (/ROUTENAME:?THUNDOLA/.test(cleanText)) routeKey = "c8";
+            else if (/ROUTENAME:?FACTORY/.test(cleanText)) routeKey = "fa";
 
+            // 2. Secondary: Match Line Code + Route Name (check C1-C8 before FA since sub-rows can contain FA FACTORY)
             if (!routeKey) {
                 if (cleanText.includes("C1MATHTHAKA")) routeKey = "c1";
                 else if (cleanText.includes("C2WALALLAWITA")) routeKey = "c2";
@@ -155,6 +157,19 @@ export default function WeightAverage() {
                 else if (cleanText.includes("C7GANEGODA")) routeKey = "c7";
                 else if (cleanText.includes("C8THUNDOLA")) routeKey = "c8";
                 else if (cleanText.includes("FAFACTORY")) routeKey = "fa";
+            }
+
+            // 3. Fallback: Match Collector Name only if Route Name was not found
+            if (!routeKey) {
+                if (cleanText.includes("KALUARACHCHI")) routeKey = "c1";
+                else if (cleanText.includes("DARMAKEERTHI")) routeKey = "c2";
+                else if (cleanText.includes("KWWPKUMARA")) routeKey = "c3";
+                else if (cleanText.includes("MADUSHANKA")) routeKey = "c4";
+                else if (cleanText.includes("CHANDRAKUMARA")) routeKey = "c5";
+                else if (cleanText.includes("SADUNJAYASINGHA")) routeKey = "c8";
+                else if (cleanText.includes("JAYASINGHA") || cleanText.includes("JAYASINGHE")) routeKey = "c7";
+                else if (cleanText.includes("SAMPATH")) routeKey = "c8";
+                else if (cleanText.includes("ADPKUMARA")) routeKey = "fa";
             }
 
             if (!routeKey) continue;
