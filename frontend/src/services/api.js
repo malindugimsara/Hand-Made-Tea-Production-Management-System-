@@ -109,7 +109,8 @@ export async function apiFetch(endpoint, options = {}) {
     });
 
     // 3. Global 401 Interception (Token Expired, Revoked, or Invalid)
-    if (response.status === 401) {
+    // Skip global session-expired handling for unauthenticated requests (e.g. login)
+    if (response.status === 401 && !skipAuth) {
       handleUnauthorized();
     }
 

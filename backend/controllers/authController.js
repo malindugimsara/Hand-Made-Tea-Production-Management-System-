@@ -9,11 +9,15 @@ export const loginUser = async (req, res) => {
 
     // 1. Find user
     const user = await User.findOne({ username });
-    if (!user) return res.status(401).json({ message: "Invalid credentials" });
+    if (!user) {
+      return res.status(401).json({ message: "Incorrect username", field: "username" });
+    }
 
     // 2. Check password
     const isMatch = await user.comparePassword(password);
-    if (!isMatch) return res.status(401).json({ message: "Invalid credentials" });
+    if (!isMatch) {
+      return res.status(401).json({ message: "Incorrect password", field: "password" });
+    }
 
     // 3. Generate JWT containing the user ID, Role, allowedPaths, allowedPages, and tokenVersion
     const token = jwt.sign(
