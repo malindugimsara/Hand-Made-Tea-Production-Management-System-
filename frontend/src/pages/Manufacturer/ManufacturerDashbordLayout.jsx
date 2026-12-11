@@ -67,6 +67,13 @@ import {
 } from '@/components/ui/sidebar';
 import { useIsMobile } from '@/hooks/use-mobile';
 import toast from 'react-hot-toast';
+import { useChristmas } from '@/context/ChristmasContext';
+import {
+  FairyLightsStrip,
+  SantaHatBadge,
+  SidebarChristmasAccent,
+  SnowToggleButton,
+} from '@/components/christmas/ChristmasEffects';
 
 // --- NEW ROLE-BASED DATA CONFIGURATION FOR MANUFACTURER ---
 const DATA = {
@@ -159,6 +166,7 @@ export default function ManufacturerDashboardLayout() {
   const navigate = useNavigate();
   const location = useLocation();
   const isMobile = useIsMobile();
+  const { christmasMode } = useChristmas();
 
   // --- SEARCH BAR STATE ---
   const [searchQuery, setSearchQuery] = React.useState('');
@@ -403,14 +411,23 @@ export default function ManufacturerDashboardLayout() {
           collapsible="icon"
           className="border-none !bg-[#f2fcf5] dark:!bg-zinc-950 !opacity-100 z-[60] transition-[width] duration-300 ease-in-out"
         >
-
-          <SidebarHeader className="pt-6 pb-2 px-4">
+          <FairyLightsStrip count={8} className="pt-0.5" />
+          <SidebarHeader className={christmasMode ? 'pt-2 pb-2 px-4' : 'pt-6 pb-2 px-4'}>
             <SidebarMenu>
               <SidebarMenuItem>
-                <SidebarMenuButton size="lg" className="hover:bg-white/50 dark:hover:bg-zinc-900 cursor-default rounded-2xl transition-all duration-300">
-                  <DATA.manufacturer.logo className="size-6" />
+                <SidebarMenuButton
+                  size="lg"
+                  className={`relative hover:bg-white/50 dark:hover:bg-zinc-900 cursor-default rounded-2xl transition-all duration-300 !overflow-visible ${
+                    christmasMode ? 'bg-white/85 dark:bg-zinc-900/85 border border-[#EAB308]/60 xmas-gold-sparkle' : ''
+                  }`}
+                >
+                  <SidebarChristmasAccent />
+                  <div className="relative shrink-0">
+                    <SantaHatBadge className="-top-2.5 left-1.5 w-5 h-5" />
+                    <DATA.manufacturer.logo className="size-6" />
+                  </div>
                   <div className="grid flex-1 text-left text-sm leading-tight ml-2">
-                    <span className="truncate font-bold tracking-tight text-[#3f6212] dark:text-lime-500 text-[15px] md:text-[17px]">
+                    <span className="truncate font-bold tracking-tight text-[#3f6212] dark:text-lime-500 text-[15px] md:text-[16px]">
                       {DATA.manufacturer.name}
                     </span>
                     <span className="truncate text-xs font-medium text-[#65a30d] dark:text-lime-600">
@@ -696,6 +713,8 @@ export default function ManufacturerDashboardLayout() {
                   <Separator orientation="vertical" className="h-6 bg-gray-200 dark:bg-zinc-700 hidden sm:block" />
                 </>
               )}
+
+              <SnowToggleButton compact />
 
               <button
                 onClick={toggleTheme}
