@@ -379,18 +379,18 @@ export default function FactoryDashboardLayout() {
               <SidebarMenuItem>
                 <SidebarMenuButton
                   size="lg"
-                  className={`hover:bg-white/50 dark:hover:bg-zinc-900 cursor-default rounded-2xl transition-all duration-300 !overflow-visible ${
-                    christmasMode ? 'bg-white/80 dark:bg-zinc-900/80 border border-[#EAB308]/55 xmas-gold-sparkle' : ''
+                  className={`relative hover:bg-white/50 dark:hover:bg-zinc-900 cursor-default rounded-2xl transition-all duration-300 !overflow-visible ${
+                    christmasMode ? 'bg-white/85 dark:bg-zinc-900/85 border border-[#EAB308]/60 xmas-gold-sparkle' : ''
                   }`}
                 >
+                  <SidebarChristmasAccent />
                   <div className="relative shrink-0">
-                    <SantaHatBadge className="-top-2 -left-2 w-5 h-5" />
+                    <SantaHatBadge className="-top-2.5 left-1.5 w-5 h-5" />
                     <DATA.factory.logo className="size-6" />
                   </div>
                   <div className="grid flex-1 text-left text-sm leading-tight ml-2">
-                    <span className="flex items-center truncate font-bold tracking-tight text-[#1B6A31] dark:text-green-500 text-[15px] md:text-[17px]">
-                      <span className="truncate">{DATA.factory.name}</span>
-                      <SidebarChristmasAccent />
+                    <span className="truncate font-bold tracking-tight text-[#1B6A31] dark:text-green-500 text-[15px] md:text-[16px]">
+                      {DATA.factory.name}
                     </span>
                     <span className="truncate text-xs font-medium text-[#4A9E46] dark:text-green-600">
                       {DATA.factory.plan}

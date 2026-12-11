@@ -195,7 +195,8 @@ export function SnowToggleButton({ compact = false, className = '' }) {
 }
 
 /**
- * Tiny festive tree/snowflake micro-accent beside sidebar brand name.
+ * Tiny festive tree/snowflake micro-accent tucked cleanly at the top-right corner
+ * of the sidebar brand card so the company name never truncates.
  */
 export function SidebarChristmasAccent() {
   const { christmasMode } = useChristmas();
@@ -204,10 +205,10 @@ export function SidebarChristmasAccent() {
   return (
     <span
       title="Merry Christmas!"
-      className="inline-flex items-center gap-0.5 ml-1.5 px-1.5 py-0.5 rounded-full bg-[#FEF9C3] dark:bg-amber-500/15 border border-[#EAB308]/50 text-[#1B6A31] dark:text-[#FDE047] shrink-0"
+      className="pointer-events-none absolute -top-2 right-2 z-20 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-[#FEF9C3] dark:bg-emerald-950 border border-[#EAB308]/75 shadow-xs group-data-[collapsible=icon]:hidden"
     >
-      <Trees size={11} className="text-[#1B6A31] dark:text-emerald-400" />
-      <Snowflake size={10} className="text-[#CA8A04] dark:text-[#FDE047]" />
+      <Trees size={10} className="text-[#1B6A31] dark:text-emerald-400" />
+      <Snowflake size={9} className="text-[#CA8A04] dark:text-[#FDE047]" />
     </span>
   );
 }
