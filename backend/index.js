@@ -23,6 +23,7 @@ import productionRouter from './routes/productionRoutes.js';
 import dehydratorRouter from './routes/dehydratorRoutes.js';
 import costOfProductionRouter from './routes/costOfProductionRoutes.js';
 import authRouter from './routes/authRoutes.js';
+import systemSettingRouter from './routes/systemSettingRoutes.js';
 import rawMaterialCostRoutes from './routes/rawMaterialCostRoutes.js';
 import userRouter from './routes/userRoutes.js';
 import sellingDetailsRouter from './routes/sellingDetailsRoutes.js';
@@ -169,6 +170,7 @@ cron.schedule('0 2 * * *', async () => {
 // Routes
 app.use('/api/notifications', notificationRoutes);
 app.use('/api/auth', authRouter); 
+app.use('/api/system-settings', systemSettingRouter);
 app.use('/api/users', userRouter); 
 
 // Handmade Section Routes

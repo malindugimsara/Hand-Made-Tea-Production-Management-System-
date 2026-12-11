@@ -71,6 +71,13 @@ import {
 } from '@/components/ui/sidebar';
 import { useIsMobile } from '@/hooks/use-mobile';
 import toast from 'react-hot-toast';
+import { useChristmas } from '@/context/ChristmasContext';
+import {
+  FairyLightsStrip,
+  SantaHatBadge,
+  SidebarChristmasAccent,
+  SnowToggleButton,
+} from '@/components/christmas/ChristmasEffects';
 
 // --- NEW ROLE-BASED DATA CONFIGURATION ---
 const DATA = {
@@ -126,6 +133,7 @@ export default function FactoryDashboardLayout() {
   const navigate = useNavigate();
   const location = useLocation();
   const isMobile = useIsMobile();
+  const { christmasMode } = useChristmas();
 
   // --- SEARCH BAR STATE ---
   const [searchQuery, setSearchQuery] = React.useState('');
@@ -365,15 +373,24 @@ export default function FactoryDashboardLayout() {
           collapsible="icon"
           className="border-none !bg-[#F4F7F5] dark:!bg-zinc-950 !opacity-100 z-[60] transition-[width] duration-300 ease-in-out"
         >
-
-          <SidebarHeader className="pt-6 pb-2 px-4">
+          <FairyLightsStrip count={8} className="pt-0.5" />
+          <SidebarHeader className={christmasMode ? 'pt-2 pb-2 px-4' : 'pt-6 pb-2 px-4'}>
             <SidebarMenu>
               <SidebarMenuItem>
-                <SidebarMenuButton size="lg" className="hover:bg-white/50 dark:hover:bg-zinc-900 cursor-default rounded-2xl transition-all duration-300">
-                  <DATA.factory.logo className="size-6" />
+                <SidebarMenuButton
+                  size="lg"
+                  className={`hover:bg-white/50 dark:hover:bg-zinc-900 cursor-default rounded-2xl transition-all duration-300 !overflow-visible ${
+                    christmasMode ? 'bg-white/80 dark:bg-zinc-900/80 border border-[#EAB308]/55 xmas-gold-sparkle' : ''
+                  }`}
+                >
+                  <div className="relative shrink-0">
+                    <SantaHatBadge className="-top-2 -left-2 w-5 h-5" />
+                    <DATA.factory.logo className="size-6" />
+                  </div>
                   <div className="grid flex-1 text-left text-sm leading-tight ml-2">
-                    <span className="truncate font-bold tracking-tight text-[#1B6A31] dark:text-green-500 text-[15px] md:text-[17px]">
-                      {DATA.factory.name}
+                    <span className="flex items-center truncate font-bold tracking-tight text-[#1B6A31] dark:text-green-500 text-[15px] md:text-[17px]">
+                      <span className="truncate">{DATA.factory.name}</span>
+                      <SidebarChristmasAccent />
                     </span>
                     <span className="truncate text-xs font-medium text-[#4A9E46] dark:text-green-600">
                       {DATA.factory.plan}
@@ -601,6 +618,8 @@ export default function FactoryDashboardLayout() {
                   <Separator orientation="vertical" className="h-6 bg-gray-200 dark:bg-zinc-700 hidden sm:block" />
                 </>
               )}
+
+              <SnowToggleButton compact />
 
               <button
                 onClick={toggleTheme}

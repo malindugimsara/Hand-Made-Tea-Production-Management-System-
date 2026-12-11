@@ -48,3 +48,87 @@
     background: transparent;
   }
 }
+
+/* ─────────────────────────────────────────────────────────────
+   LIGHTWEIGHT CHRISTMAS MODE ANIMATIONS (Pure CSS, GPU-only)
+   ───────────────────────────────────────────────────────────── */
+@keyframes xmas-snowfall {
+  0% {
+    transform: translate3d(0, -8vh, 0) rotate(0deg);
+    opacity: 0;
+  }
+  10% {
+    opacity: var(--flake-opacity, 0.85);
+  }
+  50% {
+    transform: translate3d(var(--flake-drift, 18px), 50vh, 0) rotate(180deg);
+    opacity: var(--flake-opacity, 0.85);
+  }
+  90% {
+    opacity: var(--flake-opacity, 0.75);
+  }
+  100% {
+    transform: translate3d(calc(var(--flake-drift, 18px) * -0.5), 106vh, 0) rotate(360deg);
+    opacity: 0;
+  }
+}
+
+@keyframes xmas-twinkle {
+  0%, 100% {
+    opacity: 0.45;
+    transform: scale(0.92);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.12);
+  }
+}
+
+@keyframes xmas-gold-border-pulse {
+  0%, 100% {
+    box-shadow: 0 0 0 1px rgba(234, 179, 8, 0.35), 0 4px 14px -4px rgba(234, 179, 8, 0.2);
+  }
+  50% {
+    box-shadow: 0 0 0 1.5px rgba(250, 204, 21, 0.75), 0 6px 18px -4px rgba(250, 204, 21, 0.38);
+  }
+}
+
+.xmas-snowflake {
+  position: fixed;
+  top: -6vh;
+  pointer-events: none;
+  user-select: none;
+  will-change: transform, opacity;
+  animation-name: xmas-snowfall;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+
+.xmas-bulb {
+  will-change: transform, opacity;
+  animation-name: xmas-twinkle;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+}
+
+.xmas-gold-sparkle {
+  animation: xmas-gold-border-pulse 3.2s ease-in-out infinite;
+}
+
+/* Keep browser autofill styling cohesive on frosted dark-green inputs */
+.ums-glass-input:-webkit-autofill,
+.ums-glass-input:-webkit-autofill:hover,
+.ums-glass-input:-webkit-autofill:focus {
+  -webkit-text-fill-color: #ffffff;
+  -webkit-box-shadow: 0 0 0px 1000px #114325 inset;
+  caret-color: #facc15;
+  transition: background-color 5000s ease-in-out 0s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .xmas-snowflake,
+  .xmas-bulb,
+  .xmas-gold-sparkle {
+    animation: none !important;
+  }
+}

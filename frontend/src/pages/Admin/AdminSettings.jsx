@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import ManageUsers from './ManageUsers'; 
 import CreateUserForm from './CreateUserForm'; 
+import { FairyLightsStrip, SnowToggleButton } from '@/components/christmas/ChristmasEffects';
 
 export default function AdminSettings() {
     const navigate = useNavigate();
@@ -68,6 +69,7 @@ export default function AdminSettings() {
 
     return (
         <div className="p-4 md:p-8 max-w-7xl mx-auto min-h-screen bg-transparent transition-colors duration-300">
+            <FairyLightsStrip count={18} className="-mt-4 md:-mt-8 mb-3" />
             
             {/* --- Header Section (Title + Actions) --- */}
             <div className="mb-8 border-b border-gray-200 dark:border-zinc-800 pb-4 flex flex-col md:flex-row md:items-end justify-between gap-4">
@@ -81,6 +83,7 @@ export default function AdminSettings() {
 
                 {/* Switcher & Logout Buttons */}
                 <div className="flex items-center gap-3">
+                    <SnowToggleButton compact />
                     
                     {/* Module Switcher Dropdown */}
                     {accessibleModules.length > 1 && (

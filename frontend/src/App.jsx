@@ -9,6 +9,8 @@ import FactoryRouter from './pages/FactoryRouter';
 import LocalSaleRouter from './pages/LocalSaleRouter';
 import ManufacturerRouter from './pages/ManufacturerRouter';
 import api from './services/api';
+import { ChristmasProvider } from './context/ChristmasContext';
+import { SnowfallOverlay } from './components/christmas/ChristmasEffects';
 
 // Route-based Code Splitting (Lazy-loaded chunks)
 const Login = lazy(() => import('./pages/Login'));
@@ -91,9 +93,11 @@ export default function App() {
   };
 
   return (
-    <BrowserRouter>
-      <Toaster position="top-center" />
-      <Analytics />
+    <ChristmasProvider>
+      <BrowserRouter>
+        <Toaster position="top-center" />
+        <SnowfallOverlay />
+        <Analytics />
 
       {showNotificationBtn && (
         <button
@@ -136,5 +140,6 @@ export default function App() {
         </Routes>
       </Suspense>
     </BrowserRouter>
+    </ChristmasProvider>
   );
 }

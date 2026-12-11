@@ -5,8 +5,12 @@ import {
     LogOut, Code2, Wrench, Receipt, LayoutDashboard, ChevronRight, Sparkles,
     Server, Clock, Zap, ArrowRight, Activity, 
     FileWarning,
-    CheckCircle2
+    CheckCircle2,
+    Trees,
+    Loader2
 } from 'lucide-react';
+import { useChristmas } from '@/context/ChristmasContext';
+import { FairyLightsStrip, SnowToggleButton } from '@/components/christmas/ChristmasEffects';
 
 import SystemUpdates from './SystemUpdates'; 
 import SystemInvoice from './SystemInvoice';
@@ -17,6 +21,7 @@ import ActivityLogs from './ActivityLogs';
 export default function DeveloperSection() {
     const navigate = useNavigate();
     const [activeTab, setActiveTab] = useState('overview');
+    const { christmasMode, isUpdatingTheme, setChristmasModeGlobal } = useChristmas();
 
     // Role validation: Restrict access to Developer only
     useEffect(() => {
@@ -46,24 +51,60 @@ export default function DeveloperSection() {
         <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 transition-colors duration-300">
             
             {/* --- Top Navbar (Modern Header) --- */}
-            <div className="sticky top-0 z-40 bg-white/80 dark:bg-slate-900/80 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 px-6 py-4 flex justify-between items-center shadow-sm">
-                <div className="flex items-center gap-3">
-                    <div className="p-2 bg-blue-600 rounded-lg shadow-md shadow-blue-600/20">
-                        <Code2 size={24} className="text-white" />
+            <div className="sticky top-0 z-40 bg-white/80 dark:bg-slate-900/80 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 shadow-sm">
+                <FairyLightsStrip count={20} />
+                <div className="px-6 py-4 flex justify-between items-center gap-3">
+                    <div className="flex items-center gap-3">
+                        <div className="p-2 bg-blue-600 rounded-lg shadow-md shadow-blue-600/20">
+                            <Code2 size={24} className="text-white" />
+                        </div>
+                        <div>
+                            <h2 className="text-xl font-black tracking-tight leading-none text-slate-800 dark:text-white">Developer Console</h2>
+                            <p className="text-xs text-slate-500 dark:text-slate-400 font-medium mt-1">Athukorala Group UMS</p>
+                        </div>
                     </div>
-                    <div>
-                        <h2 className="text-xl font-black tracking-tight leading-none text-slate-800 dark:text-white">Developer Console</h2>
-                        <p className="text-xs text-slate-500 dark:text-slate-400 font-medium mt-1">Athukorala Group UMS</p>
+
+                    <div className="flex items-center gap-2.5 sm:gap-3">
+                        {/* 1-Click Global Christmas Mode Toggle */}
+                        <button
+                            type="button"
+                            disabled={isUpdatingTheme}
+                            onClick={() => setChristmasModeGlobal(!christmasMode)}
+                            className={`flex items-center gap-2 px-3.5 py-2 rounded-xl border font-bold text-xs sm:text-sm transition-all cursor-pointer disabled:opacity-60 ${
+                                christmasMode
+                                    ? 'bg-[#14532D] hover:bg-[#1B6A31] text-[#FEF08A] border-[#EAB308]/70 shadow-md shadow-emerald-900/20'
+                                    : 'bg-white dark:bg-slate-800 hover:bg-emerald-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700'
+                            }`}
+                            title="Toggle Global Christmas Mode for all users"
+                        >
+                            {isUpdatingTheme ? (
+                                <Loader2 size={15} className="animate-spin" />
+                            ) : (
+                                <Trees size={16} className={christmasMode ? 'text-[#FACC15]' : 'text-emerald-600'} />
+                            )}
+                            <span className="hidden sm:inline">Christmas Mode:</span>
+                            <span
+                                className={`px-2 py-0.5 rounded-full text-[11px] font-black uppercase ${
+                                    christmasMode
+                                        ? 'bg-[#FACC15] text-[#14532D]'
+                                        : 'bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300'
+                                }`}
+                            >
+                                {christmasMode ? 'ON' : 'OFF'}
+                            </span>
+                        </button>
+
+                        <SnowToggleButton compact />
+
+                        <button
+                            onClick={handleLogout}
+                            className="flex items-center gap-2 px-4 py-2 bg-rose-50 dark:bg-rose-500/10 text-rose-600 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-500/20 rounded-xl transition-all font-bold text-sm border border-rose-100 dark:border-rose-500/20"
+                        >
+                            <LogOut size={16} />
+                            <span className="hidden sm:block">Logout</span>
+                        </button>
                     </div>
                 </div>
-                
-                <button
-                    onClick={handleLogout}
-                    className="flex items-center gap-2 px-4 py-2 bg-rose-50 dark:bg-rose-500/10 text-rose-600 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-500/20 rounded-xl transition-all font-bold text-sm border border-rose-100 dark:border-rose-500/20"
-                >
-                    <LogOut size={16} />
-                    <span className="hidden sm:block">Logout</span>
-                </button>
             </div>
 
             <div className="max-w-[1500px] mx-auto p-4 md:p-6 lg:p-8 flex flex-col md:flex-row gap-6 w-full">
@@ -166,6 +207,63 @@ export default function DeveloperSection() {
                                         Asia/Colombo (GMT+5:30)
                                     </div>
                                 </div>
+                            </div>
+
+                            {/* Seasonal Theme Control Card (1-Click Christmas Mode) */}
+                            <div
+                                className={`mb-8 rounded-2xl p-5 sm:p-6 border transition-all duration-300 flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
+                                    christmasMode
+                                        ? 'bg-gradient-to-r from-[#14532D] via-[#1B6A31] to-[#14532D] text-white border-[#EAB308]/70 shadow-lg shadow-emerald-900/20'
+                                        : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 shadow-sm'
+                                }`}
+                            >
+                                <div className="flex items-start sm:items-center gap-4">
+                                    <div
+                                        className={`p-3 rounded-xl shrink-0 ${
+                                            christmasMode
+                                                ? 'bg-[#FACC15] text-[#14532D]'
+                                                : 'bg-emerald-50 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400 border border-emerald-100 dark:border-emerald-800/50'
+                                        }`}
+                                    >
+                                        <Trees size={24} />
+                                    </div>
+                                    <div>
+                                        <div className="flex items-center gap-2 flex-wrap">
+                                            <h3 className={`text-lg font-black ${christmasMode ? 'text-white' : 'text-slate-800 dark:text-white'}`}>
+                                                Seasonal Theme — Christmas Mode
+                                            </h3>
+                                            <span
+                                                className={`px-2.5 py-0.5 rounded-full text-[11px] font-black uppercase tracking-wider ${
+                                                    christmasMode
+                                                        ? 'bg-[#FACC15] text-[#14532D]'
+                                                        : 'bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-300'
+                                                }`}
+                                            >
+                                                {christmasMode ? 'Active Globally' : 'Disabled'}
+                                            </span>
+                                        </div>
+                                        <p className={`text-xs sm:text-sm font-medium mt-1 ${christmasMode ? 'text-[#FEF9C3]/90' : 'text-slate-500 dark:text-slate-400'}`}>
+                                            Enables lightweight snowfall, fairy lights, Santa hat logo accent, sidebar sparkle & festive login greetings for all users.
+                                        </p>
+                                    </div>
+                                </div>
+
+                                <button
+                                    type="button"
+                                    role="switch"
+                                    aria-checked={christmasMode}
+                                    disabled={isUpdatingTheme}
+                                    onClick={() => setChristmasModeGlobal(!christmasMode)}
+                                    className={`relative inline-flex h-9 w-16 shrink-0 items-center rounded-full p-1 transition-colors duration-300 cursor-pointer disabled:opacity-60 ${
+                                        christmasMode ? 'bg-[#FACC15]' : 'bg-slate-300 dark:bg-slate-600'
+                                    }`}
+                                >
+                                    <span
+                                        className={`inline-block h-7 w-7 transform rounded-full shadow-md transition-transform duration-300 ${
+                                            christmasMode ? 'translate-x-7 bg-[#14532D]' : 'translate-x-0 bg-white'
+                                        }`}
+                                    />
+                                </button>
                             </div>
 
                             {/* Bottom Grids */}

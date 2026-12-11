@@ -21,6 +21,11 @@ import {
 import { motion, AnimatePresence } from 'framer-motion';
 import api from '@/services/api';
 import modernTeaFactoryImg from '@/assets/modern-tea-factory.png';
+import { useChristmas } from '@/context/ChristmasContext';
+import {
+  SantaHatBadge,
+  SnowToggleButton,
+} from '@/components/christmas/ChristmasEffects';
 
 // ─────────────────────────────────────────────────────────────
 // SECTION ORDER & METADATA — Strict Green & Yellow Palette Only
@@ -206,6 +211,7 @@ function GreenYellowWaves() {
 export default function Login() {
   const location = useLocation();
   const navigate = useNavigate();
+  const { christmasMode } = useChristmas();
 
   const savedUsername = localStorage.getItem('rememberedUsername') || '';
   const [username, setUsername] = useState(location.state?.username || savedUsername);
@@ -294,7 +300,22 @@ export default function Login() {
         localStorage.setItem('allowedPaths', JSON.stringify(allowed));
         localStorage.setItem('allowedPages', JSON.stringify(data.allowedPages || []));
 
-        setLoggedInUser({ name: data.username || username.trim(), role: userRole });
+        const displayName = data.username || username.trim();
+        setLoggedInUser({ name: displayName, role: userRole });
+
+        if (christmasMode) {
+          toast(`🎄 Merry Christmas ${displayName}!`, {
+            id: 'xmas-welcome',
+            duration: 4000,
+            style: {
+              background: 'linear-gradient(90deg, #14532D 0%, #1B6A31 100%)',
+              color: '#FEF9C3',
+              fontWeight: 700,
+              border: '1px solid rgba(250, 204, 21, 0.7)',
+              boxShadow: '0 12px 28px -8px rgba(20, 83, 45, 0.45)',
+            },
+          });
+        }
 
         // 3. Navigate appropriately
         if (allowed.length === 1) {
@@ -386,7 +407,12 @@ export default function Login() {
         className="relative z-20 w-full px-5 pt-5 sm:px-10 sm:pt-7 lg:px-14 lg:pt-8 flex items-center justify-between"
       >
         <div className="flex items-center gap-4 sm:gap-5">
-          <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl sm:rounded-3xl bg-white/95 border border-[#DCFCE7] shadow-[0_8px_24px_-6px_rgba(27,106,49,0.22)] flex items-center justify-center p-2 shrink-0">
+          <div
+            className={`relative w-16 h-16 sm:w-20 sm:h-20 rounded-2xl sm:rounded-3xl bg-white/95 border shadow-[0_8px_24px_-6px_rgba(27,106,49,0.22)] flex items-center justify-center p-2 shrink-0 ${
+              christmasMode ? 'border-[#EAB308]/70 xmas-gold-sparkle' : 'border-[#DCFCE7]'
+            }`}
+          >
+            <SantaHatBadge className="-top-3.5 -left-3.5 w-9 h-9 sm:w-10 sm:h-10" />
             <img
               src="/logo.png"
               alt="Athukorala Group Logo"
@@ -406,14 +432,19 @@ export default function Login() {
           </div>
         </div>
 
-        {/* Minimal Section Pill Indicator on Large Screens */}
-        <div className="hidden xl:flex items-center gap-2 bg-[#FEFCE8]/90 border border-[#FEF08A] rounded-full px-4 py-1.5 shadow-sm">
-          <Leaf className="w-4 h-4 text-[#1B6A31]" />
-          <span className="text-xs font-bold text-[#14532D]">Modern Tea Operations Portal</span>
+        {/* Right Header Controls: Snowfall Toggle (when Christmas Mode is ON) + Portal Pill */}
+        <div className="flex items-center gap-2.5">
+          <SnowToggleButton />
+          <div className="hidden xl:flex items-center gap-2 bg-[#FEFCE8]/90 border border-[#FEF08A] rounded-full px-4 py-1.5 shadow-sm">
+            <Leaf className="w-4 h-4 text-[#1B6A31]" />
+            <span className="text-xs font-bold text-[#14532D]">
+              {christmasMode ? '🎄 Season’s Greetings • Tea Portal' : 'Modern Tea Operations Portal'}
+            </span>
+          </div>
         </div>
       </motion.header>
 
-      {/* ════ MAIN CONTENT AREA — Right-Aligned Yellow Card (Reference Composition) ════ */}
+      {/* ════ MAIN CONTENT AREA — Right-Aligned Green Card ════ */}
       <main className="relative z-20 flex-1 w-full flex items-center justify-center lg:justify-end px-4 sm:px-8 lg:pr-16 xl:pr-28 py-8 lg:py-6">
         <AnimatePresence mode="wait">
           {/* ─── STEP 1: LOGIN CARD ─── */}
@@ -424,17 +455,17 @@ export default function Login() {
               initial="initial"
               animate="animate"
               exit="exit"
-              className="w-full max-w-[460px] rounded-[2rem] p-7 sm:p-9 relative overflow-hidden border border-[#FEF08A]/80 shadow-[0_24px_60px_-15px_rgba(27,106,49,0.28)] backdrop-blur-[6px]"
+              className="w-full max-w-[460px] rounded-[2rem] p-7 sm:p-9 relative overflow-hidden border border-[#8CC63F]/45 shadow-[0_24px_60px_-15px_rgba(20,83,45,0.38)] backdrop-blur-[6px]"
               style={{
                 background:
-                  'linear-gradient(150deg, rgba(250, 204, 21, 0.96) 0%, rgba(245, 193, 24, 0.93) 55%, rgba(234, 179, 8, 0.88) 100%)',
+                  'linear-gradient(150deg, rgba(44, 149, 73, 0.96) 0%, rgba(21, 97, 43, 0.94) 55%, rgba(4, 22, 11, 0.91) 100%)',
               }}
             >
-              {/* Soft inner top-right highlight */}
+              {/* Soft inner top-right warm yellow-lime glow */}
               <div
-                className="pointer-events-none absolute -top-16 -right-16 w-44 h-44 rounded-full"
+                className="pointer-events-none absolute -top-16 -right-16 w-48 h-48 rounded-full"
                 style={{
-                  background: 'radial-gradient(circle, rgba(254, 249, 195, 0.55) 0%, transparent 70%)',
+                  background: 'radial-gradient(circle, rgba(255, 214, 10, 0.2) 0%, transparent 70%)',
                 }}
               />
 
@@ -443,12 +474,12 @@ export default function Login() {
                 <motion.div
                   initial={{ opacity: 0 }}
                   animate={{ opacity: 1 }}
-                  className="absolute inset-0 bg-[#FEF08A]/75 backdrop-blur-xs rounded-[2rem] flex flex-col items-center justify-center z-50"
+                  className="absolute inset-0 bg-[#14532D]/80 backdrop-blur-xs rounded-[2rem] flex flex-col items-center justify-center z-50"
                 >
-                  <div className="w-14 h-14 rounded-full bg-white shadow-md flex items-center justify-center mb-3">
-                    <Loader2 className="w-7 h-7 animate-spin text-[#1B6A31]" />
+                  <div className="w-14 h-14 rounded-full bg-[#FACC15] shadow-md flex items-center justify-center mb-3">
+                    <Loader2 className="w-7 h-7 animate-spin text-[#14532D]" />
                   </div>
-                  <span className="font-extrabold text-sm tracking-wide text-[#14532D]">
+                  <span className="font-extrabold text-sm tracking-wide text-[#FEF08A]">
                     Signing you in...
                   </span>
                 </motion.div>
@@ -464,24 +495,24 @@ export default function Login() {
                       className="w-full h-full object-contain"
                     />
                   </div>
-                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#14532D]/10 border border-[#14532D]/15 text-[11px] font-extrabold uppercase tracking-wider text-[#14532D]">
-                    <span className="w-1.5 h-1.5 rounded-full bg-[#1B6A31]" />
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/12 border border-[#FEF08A]/30 text-[11px] font-extrabold uppercase tracking-wider text-[#FEF08A]">
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#FACC15]" />
                     Athukorala Group
                   </span>
                 </div>
 
-                <h2 className="text-xl sm:text-[1.5rem] font-black tracking-tight text-[#14532D] leading-snug sm:whitespace-nowrap">
+                <h2 className="text-xl sm:text-[1.5rem] font-black tracking-tight text-white leading-snug sm:whitespace-nowrap">
                   Unified Management System
                 </h2>
-                <p className="text-xs sm:text-[13px] font-semibold text-[#1B6A31] mt-1.5 leading-relaxed">
+                <p className="text-xs sm:text-[13px] font-semibold text-[#FEF9C3]/90 mt-1.5 leading-relaxed">
                   Welcome back! Please enter your username and password.
                 </p>
               </div>
 
-              {/* Login Form — Crisp White Pill Inputs + Deep Green Pill Button */}
+              {/* Login Form — Frosted Dark-Green Glass Inputs + Golden Yellow Pill Button */}
               <form className="space-y-4 relative z-10" onSubmit={handleLogin}>
                 <div className="relative">
-                  <User className="absolute left-4 top-1/2 -translate-y-1/2 w-[18px] h-[18px] text-[#14532D]" />
+                  <User className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 z-10 w-[18px] h-[18px] text-[#FACC15]" />
                   <input
                     ref={usernameRef}
                     type="text"
@@ -498,16 +529,16 @@ export default function Login() {
                         passwordRef.current?.focus();
                       }
                     }}
-                    className={`w-full py-3.5 pl-11 pr-4 bg-white text-[#14532D] placeholder:text-[#1B6A31]/50 rounded-full text-sm font-semibold shadow-[0_4px_14px_rgba(20,83,45,0.08)] border focus:outline-none focus:ring-4 transition-all duration-200 ${
+                    className={`ums-glass-input w-full py-3.5 pl-11 pr-4 bg-[#0D3B1E]/55 hover:bg-[#0D3B1E]/68 focus:bg-[#0D3B1E]/75 backdrop-blur-sm text-white placeholder:text-[#FEF9C3]/65 caret-[#FACC15] rounded-full text-sm font-semibold shadow-[inset_0_1px_2px_rgba(0,0,0,0.22)] border focus:outline-none focus:ring-4 transition-all duration-200 ${
                       errorField === 'username'
-                        ? 'border-red-500 ring-4 ring-red-500/35 focus:ring-red-500/40'
-                        : 'border-white focus:ring-[#1B6A31]/25'
+                        ? 'border-red-400 ring-4 ring-red-400/40 focus:ring-red-400/50'
+                        : 'border-[#FEF08A]/35 focus:border-[#FACC15] focus:ring-[#FDE047]/30'
                     }`}
                   />
                 </div>
 
                 <div className="relative">
-                  <LockKeyhole className="absolute left-4 top-1/2 -translate-y-1/2 w-[18px] h-[18px] text-[#14532D]" />
+                  <LockKeyhole className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 z-10 w-[18px] h-[18px] text-[#FACC15]" />
                   <input
                     ref={passwordRef}
                     type={showPass ? 'text' : 'password'}
@@ -524,24 +555,24 @@ export default function Login() {
                         handleLogin();
                       }
                     }}
-                    className={`w-full py-3.5 pl-11 pr-12 bg-white text-[#14532D] placeholder:text-[#1B6A31]/50 rounded-full text-sm font-semibold shadow-[0_4px_14px_rgba(20,83,45,0.08)] border focus:outline-none focus:ring-4 transition-all duration-200 ${
+                    className={`ums-glass-input w-full py-3.5 pl-11 pr-12 bg-[#0D3B1E]/55 hover:bg-[#0D3B1E]/68 focus:bg-[#0D3B1E]/75 backdrop-blur-sm text-white placeholder:text-[#FEF9C3]/65 caret-[#FACC15] rounded-full text-sm font-semibold shadow-[inset_0_1px_2px_rgba(0,0,0,0.22)] border focus:outline-none focus:ring-4 transition-all duration-200 ${
                       errorField === 'password'
-                        ? 'border-red-500 ring-4 ring-red-500/35 focus:ring-red-500/40'
-                        : 'border-white focus:ring-[#1B6A31]/25'
+                        ? 'border-red-400 ring-4 ring-red-400/40 focus:ring-red-400/50'
+                        : 'border-[#FEF08A]/35 focus:border-[#FACC15] focus:ring-[#FDE047]/30'
                     }`}
                   />
                   <button
                     type="button"
                     onClick={() => setShowPass((prev) => !prev)}
                     aria-label={showPass ? 'Hide password' : 'Show password'}
-                    className="absolute right-4 top-1/2 -translate-y-1/2 text-[#1B6A31] hover:text-[#14532D] transition-colors cursor-pointer"
+                    className="absolute right-4 top-1/2 -translate-y-1/2 z-10 text-[#FEF08A]/85 hover:text-[#FACC15] transition-colors cursor-pointer"
                   >
                     {showPass ? <EyeOff className="w-[18px] h-[18px]" /> : <Eye className="w-[18px] h-[18px]" />}
                   </button>
                 </div>
 
                 {/* Remember Me Row */}
-                <div className="flex items-center px-1 pt-0.5 text-xs font-bold text-[#14532D]">
+                <div className="flex items-center px-1 pt-0.5 text-xs font-bold text-[#FEF9C3]">
                   <label className="inline-flex items-center gap-2 cursor-pointer select-none">
                     <button
                       type="button"
@@ -550,8 +581,8 @@ export default function Login() {
                       onClick={() => setRememberMe((prev) => !prev)}
                       className={`w-4 h-4 rounded-full border-2 flex items-center justify-center transition-colors ${
                         rememberMe
-                          ? 'bg-[#14532D] border-[#14532D] text-[#FDE047]'
-                          : 'bg-white/70 border-[#14532D]/60 text-transparent'
+                          ? 'bg-[#FACC15] border-[#FACC15] text-[#14532D]'
+                          : 'bg-white/15 border-[#FEF08A]/70 text-transparent'
                       }`}
                     >
                       <Check className="w-2.5 h-2.5 stroke-[3.5]" />
@@ -560,19 +591,19 @@ export default function Login() {
                   </label>
                 </div>
 
-                {/* Primary Pill Button — Deep Forest Green */}
+                {/* Primary Pill Button — Warm Golden Yellow */}
                 <motion.button
                   whileHover={{ scale: 1.015, y: -1 }}
                   whileTap={{ scale: 0.985 }}
                   type="submit"
                   disabled={isLoading}
-                  className="w-full py-3.5 mt-3 rounded-full font-extrabold text-sm sm:text-base tracking-wide text-white shadow-[0_12px_26px_-8px_rgba(20,83,45,0.55)] cursor-pointer transition-all duration-200 disabled:opacity-70 flex items-center justify-center gap-2"
+                  className="w-full py-3.5 mt-3 rounded-full font-extrabold text-sm sm:text-base tracking-wide text-[#14532D] shadow-[0_12px_26px_-8px_rgba(0,0,0,0.32)] cursor-pointer transition-all duration-200 disabled:opacity-70 flex items-center justify-center gap-2"
                   style={{
-                    background: 'linear-gradient(90deg, #14532D 0%, #1B6A31 100%)',
+                    background: 'linear-gradient(90deg, #FACC15 0%, #FDE047 100%)',
                   }}
                 >
                   <span>Login</span>
-                  <ArrowRight className="w-4 h-4 text-[#FDE047]" />
+                  <ArrowRight className="w-4 h-4 text-[#14532D]" />
                 </motion.button>
               </form>
             </motion.section>
@@ -588,10 +619,10 @@ export default function Login() {
               exit="exit"
               className={`w-full ${
                 useTwoCols ? 'max-w-[660px]' : 'max-w-[460px]'
-              } rounded-[2rem] p-6 sm:p-7 relative overflow-hidden border border-[#FEF08A]/85 shadow-[0_24px_60px_-15px_rgba(27,106,49,0.28)] backdrop-blur-[6px]`}
+              } rounded-[2rem] p-6 sm:p-7 relative overflow-hidden border border-[#8CC63F]/45 shadow-[0_24px_60px_-15px_rgba(20,83,45,0.38)] backdrop-blur-[6px]`}
               style={{
                 background:
-                  'linear-gradient(150deg, rgba(250, 204, 21, 0.96) 0%, rgba(245, 193, 24, 0.94) 55%, rgba(234, 179, 8, 0.9) 100%)',
+                  'linear-gradient(150deg, rgba(27, 106, 49, 0.96) 0%, rgba(22, 92, 42, 0.94) 55%, rgba(20, 83, 45, 0.91) 100%)',
               }}
             >
               {/* Header */}
@@ -606,12 +637,12 @@ export default function Login() {
                   </div>
                   <div>
                     <div className="flex items-center gap-2">
-                      <span className="w-2 h-2 rounded-full bg-[#1B6A31] animate-pulse" />
-                      <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#1B6A31]">
+                      <span className="w-2 h-2 rounded-full bg-[#FACC15] animate-pulse" />
+                      <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#FEF08A]">
                         {loggedInUser.name || 'Signed In'} • {loggedInUser.role || 'User'}
                       </span>
                     </div>
-                    <h2 className="text-xl sm:text-2xl font-black text-[#14532D] leading-tight mt-0.5">
+                    <h2 className="text-xl sm:text-2xl font-black text-white leading-tight mt-0.5">
                       Select Workspace
                     </h2>
                   </div>
@@ -621,14 +652,14 @@ export default function Login() {
                   type="button"
                   onClick={handleSwitchAccount}
                   title="Switch account"
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#14532D]/12 hover:bg-[#14532D] text-[#14532D] hover:text-[#FEF08A] text-xs font-bold transition-colors duration-200 cursor-pointer shrink-0"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/12 hover:bg-[#FACC15] text-[#FEF9C3] hover:text-[#14532D] text-xs font-bold transition-colors duration-200 cursor-pointer shrink-0"
                 >
                   <LogOut className="w-3.5 h-3.5" />
                   <span className="hidden sm:inline">Sign Out</span>
                 </button>
               </div>
 
-              <p className="text-xs font-semibold text-[#14532D]/85 mb-4 relative z-10">
+              <p className="text-xs font-semibold text-[#FEF9C3]/90 mb-4 relative z-10">
                 Unified Management System — Choose a section to continue:
               </p>
 
@@ -654,10 +685,10 @@ export default function Login() {
                       whileHover={{ y: -3, scale: 1.015 }}
                       whileTap={{ scale: 0.975 }}
                       onClick={() => handleSystemSelection(sysKey)}
-                      className="group relative flex items-center gap-3 p-3.5 rounded-2xl bg-white hover:bg-[#FEFCE8] border-2 border-transparent hover:border-[#1B6A31] shadow-[0_6px_18px_-6px_rgba(20,83,45,0.16)] text-left transition-colors duration-200 cursor-pointer overflow-hidden"
+                      className="group relative flex items-center gap-3 p-3.5 rounded-2xl bg-white hover:bg-[#FEFCE8] border-2 border-transparent hover:border-[#FACC15] shadow-[0_6px_18px_-6px_rgba(0,0,0,0.2)] text-left transition-colors duration-200 cursor-pointer overflow-hidden"
                     >
                       {/* Subtle left accent bar on hover */}
-                      <span className="absolute left-0 top-2.5 bottom-2.5 w-1 rounded-r-full bg-[#1B6A31] scale-y-0 group-hover:scale-y-100 transition-transform duration-200 origin-center" />
+                      <span className="absolute left-0 top-2.5 bottom-2.5 w-1 rounded-r-full bg-[#FACC15] scale-y-0 group-hover:scale-y-100 transition-transform duration-200 origin-center" />
 
                       {/* Icon Container */}
                       <div
@@ -696,27 +727,27 @@ export default function Login() {
               initial="initial"
               animate="animate"
               exit="exit"
-              className="w-full max-w-[420px] min-h-[340px] rounded-[2rem] p-8 sm:p-10 flex flex-col items-center justify-center text-center relative overflow-hidden border border-[#FEF08A]/85 shadow-[0_24px_60px_-15px_rgba(27,106,49,0.28)] backdrop-blur-[6px]"
+              className="w-full max-w-[420px] min-h-[340px] rounded-[2rem] p-8 sm:p-10 flex flex-col items-center justify-center text-center relative overflow-hidden border border-[#8CC63F]/45 shadow-[0_24px_60px_-15px_rgba(20,83,45,0.38)] backdrop-blur-[6px]"
               style={{
                 background:
-                  'linear-gradient(150deg, rgba(250, 204, 21, 0.96) 0%, rgba(234, 179, 8, 0.92) 100%)',
+                  'linear-gradient(150deg, rgba(27, 106, 49, 0.96) 0%, rgba(20, 83, 45, 0.93) 100%)',
               }}
             >
-              {/* Animated Green Check Circle */}
+              {/* Animated Golden Yellow Check Circle */}
               <div className="relative mb-6 flex items-center justify-center">
                 <motion.div
                   initial={{ scale: 0.8, opacity: 0.6 }}
                   animate={{ scale: 1.35, opacity: 0 }}
                   transition={{ duration: 0.9, repeat: Infinity, ease: 'easeOut' }}
-                  className="absolute w-20 h-20 rounded-full bg-white/70"
+                  className="absolute w-20 h-20 rounded-full bg-[#FDE047]/45"
                 />
                 <motion.div
                   initial={{ scale: 0.6, opacity: 0 }}
                   animate={{ scale: 1, opacity: 1 }}
                   transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
-                  className="relative w-20 h-20 rounded-full bg-[#14532D] shadow-lg flex items-center justify-center"
+                  className="relative w-20 h-20 rounded-full bg-[#FACC15] shadow-lg flex items-center justify-center"
                 >
-                  <svg className="w-10 h-10 text-[#FDE047]" viewBox="0 0 24 24" fill="none">
+                  <svg className="w-10 h-10 text-[#14532D]" viewBox="0 0 24 24" fill="none">
                     <motion.path
                       d="M5 13l4 4L19 7"
                       stroke="currentColor"
@@ -735,7 +766,7 @@ export default function Login() {
                 initial={{ opacity: 0, y: 8 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.3, delay: 0.15 }}
-                className="text-2xl font-black text-[#14532D]"
+                className="text-2xl font-black text-white"
               >
                 Access Granted
               </motion.h2>
@@ -743,18 +774,18 @@ export default function Login() {
                 initial={{ opacity: 0, y: 6 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.3, delay: 0.25 }}
-                className="text-sm font-bold text-[#1B6A31] mt-1.5"
+                className="text-sm font-bold text-[#FEF08A] mt-1.5"
               >
                 Opening {selectedMeta.title}...
               </motion.p>
 
               {/* Lightweight progress bar */}
-              <div className="w-44 h-1.5 rounded-full bg-white/60 overflow-hidden mt-6">
+              <div className="w-44 h-1.5 rounded-full bg-white/25 overflow-hidden mt-6">
                 <motion.div
                   initial={{ scaleX: 0 }}
                   animate={{ scaleX: 1 }}
                   transition={{ duration: 0.85, ease: [0.22, 1, 0.36, 1] }}
-                  className="h-full w-full origin-left rounded-full bg-[#14532D]"
+                  className="h-full w-full origin-left rounded-full bg-[#FACC15]"
                 />
               </div>
             </motion.section>
