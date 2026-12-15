@@ -147,7 +147,9 @@ export default function NewEntryForm() {
         }
     };
 
-    const returnedWeight = (Number(formData.totalWeight) || 0) - (Number(formData.selectedWeight) || 0);
+    const returnedWeight = Number(
+        ((Number(formData.totalWeight) || 0) - (Number(formData.selectedWeight) || 0)).toFixed(2)
+    );
 
     const handleInputChange = (e) => {
         const { name, value } = e.target;
