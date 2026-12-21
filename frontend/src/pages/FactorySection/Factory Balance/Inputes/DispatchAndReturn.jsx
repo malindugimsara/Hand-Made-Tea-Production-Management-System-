@@ -157,6 +157,8 @@ export default function DispatchAndReturn() {
     dispatches: [{ invoiceNo: '', teaType: '', weight: '' }],
     localSales: [{ teaType: '', weight: '' }],
     returns: [{ teaType: '', amount: '' }], 
+    sellingRemark: '', 
+    totalPacks: '', 
   };
 
   const [formData, setFormData] = useState(initialFormState);
@@ -457,13 +459,38 @@ export default function DispatchAndReturn() {
     }
   };
 
-  // 💡 NEW HELPER for single date push
+  // 💡 UPDATED HELPER for single date push (merges if date already exists in queue)
   const handleDirectQueuePush = (dateStr, dispatches, packingData) => {
     const existingRecord = records.find(r => r.date.split('T')[0] === dateStr);
-    const mergedDispatches = [...(existingRecord?.dispatches || []), ...dispatches];
-    const tDisp = mergedDispatches.reduce((sum, item) => sum + (Number(item.weight) || 0), 0);
+    const agSuperAdd = packingData?.agSuper || 0;
+    const aGroupAdd = packingData?.aGroup || 0;
 
-    const newRecord = {
+    setPendingRecords(prev => {
+      const existingIndex = prev.findIndex(r => r.date === dateStr);
+
+      if (existingIndex !== -1) {
+        // Date already in queue -> Merge dispatches & add packing counts
+        const updated = [...prev];
+        const target = updated[existingIndex];
+        const mergedDispatches = [...target.dispatches, ...dispatches];
+        const tDisp = mergedDispatches.reduce((sum, item) => sum + (Number(item.weight) || 0), 0);
+
+        updated[existingIndex] = {
+          ...target,
+          dispatches: mergedDispatches,
+          totalDispatch: tDisp,
+          calculatedTotalOut: tDisp + (target.totalLocalSale || 0),
+          agSuperReceived: (target.agSuperReceived || 0) + agSuperAdd,
+          aGroupReceived: (target.aGroupReceived || 0) + aGroupAdd,
+        };
+        return updated;
+      }
+
+      // Date not in queue -> Create new queue item
+      const mergedDispatches = [...(existingRecord?.dispatches || []), ...dispatches];
+      const tDisp = mergedDispatches.reduce((sum, item) => sum + (Number(item.weight) || 0), 0);
+
+      const newRecord = {
         date: dateStr,
         dispatches: mergedDispatches,
         localSales: [{ teaType: '', weight: '' }],
@@ -473,16 +500,13 @@ export default function DispatchAndReturn() {
         totalReturn: 0,
         calculatedTotalOut: tDisp,
         greenLeafToday: existingRecord ? (existingRecord.greenLeaf?.today || existingRecord.greenLeafToday || 0) : 0,
-        agSuperReceived: packingData?.agSuper || 0,
-        aGroupReceived: packingData?.aGroup || 0,
-    };
-    
-    setPendingRecords(prev => {
-        if (!prev.some(r => r.date === dateStr)) {
-            return [...prev, newRecord];
-        }
-        return prev;
+        agSuperReceived: agSuperAdd,
+        aGroupReceived: aGroupAdd,
+      };
+
+      return [...prev, newRecord];
     });
+
     setFormData(prev => ({ ...prev, dispatches: [{ invoiceNo: '', teaType: '', weight: '' }] }));
   };
 
@@ -543,6 +567,11 @@ export default function DispatchAndReturn() {
     const newTotalReturn = mergedReturns.reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
     const newCalculatedTotalOut = newTotalDispatch + newTotalLocalSale;
 
+    // 💡 Manual Selling Mark & Total Packs ගණනය කිරීම
+    const packsCount = Number(formData.totalPacks) || 0;
+    const agSuperPacks = formData.sellingRemark === "SUPER" ? packsCount : 0;
+    const aGroupPacks = formData.sellingRemark === "ATHUKORALA GROUP" ? packsCount : 0;
+
     const newRecord = {
       ...formData,
       dispatches: mergedDispatches.length ? mergedDispatches : [{ invoiceNo: '', teaType: '', weight: '' }],
@@ -555,8 +584,8 @@ export default function DispatchAndReturn() {
       totalReturn: newTotalReturn,
       calculatedTotalOut: newCalculatedTotalOut,
       greenLeafToday: existingRecord ? (existingRecord.greenLeaf?.today || existingRecord.greenLeafToday || 0) : 0,    
-      agSuperReceived: 0, // 💡 NEW: Initialize as 0 for manual entries
-      aGroupReceived: 0,  // 💡 NEW: Initialize as 0 for manual entries
+      agSuperReceived: agSuperPacks,
+      aGroupReceived: aGroupPacks
     };
 
     setPendingRecords([...pendingRecords, newRecord]);
@@ -628,14 +657,13 @@ export default function DispatchAndReturn() {
         if (record.agSuperReceived > 0 || record.aGroupReceived > 0) {
             const packingPayload = {
                 date: record.date,
-                agSuper: { received: record.agSuperReceived },
-                aGroup: { received: record.aGroupReceived },
-                // Replaced 0 with sum of agSuper and aGroup
-                sampleBags: { received: (record.agSuperReceived || 0) + (record.aGroupReceived || 0) },
+                agSuper: { used: record.agSuperReceived },
+                aGroup: { used: record.aGroupReceived },
+                sampleBags: { used: (record.agSuperReceived || 0) + (record.aGroupReceived || 0) },
                 isDispatchUpdate: true
             };
 
-            console.log("Sending Packing Payload:", packingPayload); // 💡 DEBUG LOG
+            console.log("Sending Packing Payload:", packingPayload);
 
             const packingRes = await fetch(`${BACKEND_URL}/api/factory-packs`, {
                 method: 'POST',
@@ -648,6 +676,7 @@ export default function DispatchAndReturn() {
                 console.error("Packing Save Error:", packErr);
                 toast.error(`Packing save failed: ${packErr.message || 'Unknown error'}`);
             } else {
+                window.dispatchEvent(new CustomEvent("factoryPackingUpdated"));
                 console.log("Packing Data Saved Successfully!");
             }
         }
@@ -815,13 +844,46 @@ export default function DispatchAndReturn() {
                   </div>
                 ))}
 
+                {/* 💡 Selling Mark & Total Packs (Same as PDF) */}
+                <div className="mt-4 pt-4 border-t border-gray-200 dark:border-gray-700 grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-[10px] font-bold text-teal-600 dark:text-teal-400 uppercase tracking-wider mb-1.5">
+                      Selling Mark (Packing Category)
+                    </label>
+                    <select
+                      value={formData.sellingRemark}
+                      onChange={(e) => setFormData({ ...formData, sellingRemark: e.target.value })}
+                      className={inputStyles}
+                    >
+                      <option value="">-- Select Category --</option>
+                      <option value="SUPER">ATHUKORALA GROUP SUPER</option>
+                      <option value="ATHUKORALA GROUP">ATHUKORALA GROUP</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-[10px] font-bold text-blue-600 dark:text-blue-400 uppercase tracking-wider mb-1.5">
+                      Total Packs (Bags)
+                    </label>
+                    <input
+                      type="number"
+                      min="0"
+                      value={formData.totalPacks}
+                      onChange={(e) => setFormData({ ...formData, totalPacks: e.target.value })}
+                      onWheel={(e) => e.target.blur()}
+                      placeholder="0"
+                      className={inputStyles}
+                    />
+                  </div>
+                </div>
+
                 <button 
                   type="button" 
                   onClick={() => addArrayItem('dispatches', { invoiceNo: '', teaType: '', weight: '' })}
                   className="mt-2 w-full py-2.5 rounded-xl border-2 border-dashed border-teal-200 dark:border-teal-800/50 text-teal-600 dark:text-teal-400 font-bold flex items-center justify-center gap-2 hover:bg-teal-50 dark:hover:bg-teal-900/20 transition-colors text-sm"
                 >
                   <PlusCircle size={16} /> Add New Dispatch
-                </button>
+                </button>                            
               </div>
 
               {/* 2. LOCAL SALES SECTION */}

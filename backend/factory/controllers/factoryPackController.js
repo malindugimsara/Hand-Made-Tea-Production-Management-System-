@@ -53,28 +53,34 @@ export const saveDailyLedger = async (req, res) => {
     let updateQuery = {};
 
     if (isDispatchUpdate) {
+      // Accepts either `used` or `received` from DispatchAndReturn
       updateQuery = {
         $inc: {
-          "agSuper.used": agSuper?.received || 0,
-          "aGroup.used": aGroup?.received || 0,
-          "sampleBags.used": sampleBags?.received || 0,
-          "unmarked.used": unmarked?.received || 0
+          "agSuper.used": Number(agSuper?.used ?? agSuper?.received) || 0,
+          "aGroup.used": Number(aGroup?.used ?? aGroup?.received) || 0,
+          "sampleBags.used": Number(sampleBags?.used ?? sampleBags?.received) || 0,
+          "unmarked.used": Number(unmarked?.used ?? unmarked?.received) || 0
         }
       };
     } else {
-      // Replace daily inputs when submitted from Factory Packing page
-      const formatCategory = (cat) => ({
-        received: Number(cat?.received) || 0,
-        used: Number(cat?.used) || 0,
-        damaged: Number(cat?.damaged) || 0
-      });
-
+      // Use $inc so existing dispatch 'used' counts for the same date are NOT overwritten
       updateQuery = {
-        $set: {
-          agSuper: formatCategory(agSuper),
-          aGroup: formatCategory(aGroup),
-          sampleBags: formatCategory(sampleBags),
-          unmarked: formatCategory(unmarked)
+        $inc: {
+          "agSuper.received": Number(agSuper?.received) || 0,
+          "agSuper.used": Number(agSuper?.used) || 0,
+          "agSuper.damaged": Number(agSuper?.damaged) || 0,
+
+          "aGroup.received": Number(aGroup?.received) || 0,
+          "aGroup.used": Number(aGroup?.used) || 0,
+          "aGroup.damaged": Number(aGroup?.damaged) || 0,
+
+          "sampleBags.received": Number(sampleBags?.received) || 0,
+          "sampleBags.used": Number(sampleBags?.used) || 0,
+          "sampleBags.damaged": Number(sampleBags?.damaged) || 0,
+
+          "unmarked.received": Number(unmarked?.received) || 0,
+          "unmarked.used": Number(unmarked?.used) || 0,
+          "unmarked.damaged": Number(unmarked?.damaged) || 0
         }
       };
     }
