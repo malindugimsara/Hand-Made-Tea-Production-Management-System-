@@ -1,7 +1,7 @@
 import StockTransfer from '../models/StockTransfer.js';
 import {Production} from '../models/Production.js'; // <-- Changed to your Production model
 import { paginate } from '../utils/paginate.js';
-import { sendPushToRole } from './notificationController.js';
+import { sendPushToSectionUsers } from './notificationController.js';
 
 // @desc    Create a new stock transfer (Handmade -> Packing)
 // @route   POST /api/handmade/transfers
@@ -33,10 +33,10 @@ export const createHandmadeTransfer = async (req, res) => {
         const savedTransfer = await newTransfer.save();
 
         // ========================================================
-        // Push notification to Packing Officer subscribers
+        // Push notification to non-Viewer users with Packing access
         // ========================================================
         const totalQty = items.reduce((sum, item) => sum + Number(item.issuedQtyKg), 0);
-        sendPushToRole({ role: "Packing Officer" }, {
+        sendPushToSectionUsers('packing', {
             title: '📦 New Handmade Transfer',
             body: `A new transfer of ${totalQty}kg arrived from Handmade! (${transferId})`,
             data: { url: '/packing/trans-in-entry' }
