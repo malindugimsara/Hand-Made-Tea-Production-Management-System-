@@ -5,8 +5,10 @@ import { paginate } from '../utils/paginate.js';
 export const createGreenLeaf = async (req, res) => {
     try {
         const { date, totalWeight, selectedWeight } = req.body;
-        // Logic: returnedWeight = totalWeight - selectedWeight
-        const returnedWeight = totalWeight - selectedWeight;
+        // Logic: returnedWeight = totalWeight - selectedWeight (rounded to 2 decimals)
+        const returnedWeight = Number(
+            (Number(totalWeight || 0) - Number(selectedWeight || 0)).toFixed(2)
+        );
         
         const newRecord = new GreenLeaf({
             date,
@@ -37,8 +39,10 @@ export const updateGreenLeaf = async (req, res) => {
         const { id } = req.params;
         const updatedData = req.body;
         
-        if (updatedData.totalWeight && updatedData.selectedWeight) {
-            updatedData.returnedWeight = updatedData.totalWeight - updatedData.selectedWeight;
+        if (updatedData.totalWeight !== undefined && updatedData.selectedWeight !== undefined) {
+            updatedData.returnedWeight = Number(
+                (Number(updatedData.totalWeight) - Number(updatedData.selectedWeight)).toFixed(2)
+            );
         }
 
         const record = await GreenLeaf.findByIdAndUpdate(id, updatedData, { new: true });

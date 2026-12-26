@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import toast, { Toaster } from 'react-hot-toast'; 
 import { Calculator, Calendar, Leaf, Zap, Users, Settings2, RefreshCw, CheckSquare, Square, Save, AlertTriangle, Filter, Info, Eye, FileDown, Sun, Moon } from "lucide-react";
 import PDFDownloader from '@/components/PDFDownloader'; 
+import AIReportAnalyzer from '@/components/AIReportAnalyzer';
 
 import {
     AlertDialog,
@@ -391,6 +392,44 @@ export default function ProductionSummary() {
                     {isViewer ? "View Only" : isSaving ? "Saving..." : (isSaved && tableData.length > 0) ? "Saved" : "Save to DB"}
                 </button>
                 
+                <AIReportAnalyzer
+                    reportTitle="Production Summary"
+                    sectionName="H/T Factory"
+                    disabled={loading || tableData.length === 0}
+                    reportData={
+                        tableData.length === 0
+                            ? null
+                            : {
+                                recordCount: tableData.length,
+                                filters: {
+                                    month: filterMonth,
+                                    selectedTeaTypes: selectedTeaTypes.length > 0 ? selectedTeaTypes.join(', ') : 'All',
+                                    labourRate,
+                                    electricityRate,
+                                },
+                                totals: {
+                                    totalGL: Number((grandTotals?.totalGL || 0).toFixed(2)),
+                                    totalMT: Number((grandTotals?.totalMT || 0).toFixed(2)),
+                                    outTurnPct:
+                                        grandTotals?.totalGL > 0
+                                            ? Number(((grandTotals.totalMT / grandTotals.totalGL) * 100).toFixed(2))
+                                            : 0,
+                                    totalSelectionWorkers: grandTotals?.totalSelectionWorkers || 0,
+                                    hrWorkers: grandTotals?.hrWorkers || 0,
+                                    selectionCost: grandTotals?.selectionCost || 0,
+                                    handRollingCost: grandTotals?.handRollingCost || 0,
+                                    totalElectricityCost: grandTotals?.totalElectricityCost || 0,
+                                },
+                                rows: tableData.map((r) => ({
+                                    teaType: r.type,
+                                    totalGL: Number((r.totalGL || 0).toFixed(2)),
+                                    totalMT: Number((r.totalMT || 0).toFixed(2)),
+                                    totalCost: (r.selectionCost || 0) + (r.handRollingCost || 0) + (r.totalElectricityCost || 0),
+                                })),
+                            }
+                    }
+                />
+
                 {(!isSaved && !isViewer) ? (
                     <button 
                         onClick={() => setShowUnsavedDialog(true)} 

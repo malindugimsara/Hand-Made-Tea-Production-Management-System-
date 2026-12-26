@@ -19,8 +19,7 @@ const tc5ManualReportSchema = new mongoose.Schema(
   {
     month: {
       type: String,
-      required: true,
-      index: true, // Format: "YYYY-MM"
+      required: true, // Format: "YYYY-MM"
     },
     isManualEntry: {
       type: Boolean,

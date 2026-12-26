@@ -1,29 +1,48 @@
 // public/sw.js
 
-self.addEventListener('push', function(event) {
-  console.log("Push Notification Received in Browser!", event.data ? event.data.text() : "No data");
+self.addEventListener('push', function (event) {
+  let data = {};
   if (event.data) {
-    const data = event.data.json();
-    
-    const options = {
-      body: data.message,
-      icon: '/favicon.ico', // Application icon for notification
-      badge: '/favicon.ico',
-      vibrate: [200, 100, 200],
-      data: {
-        url: data.url || 'https://unifiedmanagementsystemathukoralagroup.vercel.app/' // Target URL to open on notification click
-      }
-    };
-
-    event.waitUntil(
-      self.registration.showNotification(data.title, options)
-    );
+    try {
+      data = event.data.json();
+    } catch {
+      data = { title: 'Notification', body: event.data.text() };
+    }
   }
+
+  const title = data.title || 'Unified Management System';
+  const targetUrl = (data.data && data.data.url) || data.url || '/';
+
+  const options = {
+    body: data.body || data.message || '',
+    icon: '/logo.png',
+    badge: '/favicon.ico',
+    vibrate: [200, 100, 200],
+    data: {
+      url: targetUrl,
+    },
+  };
+
+  event.waitUntil(self.registration.showNotification(title, options));
 });
 
-self.addEventListener('notificationclick', function(event) {
+self.addEventListener('notificationclick', function (event) {
   event.notification.close();
+  const targetUrl = (event.notification.data && event.notification.data.url) || '/';
+
   event.waitUntil(
-    clients.openWindow(event.notification.data.url)
+    clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function (clientList) {
+      for (const client of clientList) {
+        if ('focus' in client) {
+          if (targetUrl && 'navigate' in client) {
+            client.navigate(targetUrl).catch(() => {});
+          }
+          return client.focus();
+        }
+      }
+      if (clients.openWindow) {
+        return clients.openWindow(targetUrl);
+      }
+    })
   );
 });

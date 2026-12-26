@@ -10,7 +10,9 @@ export const createProduction = async (req, res) => {
 
         // Safely auto-calculate dryer units ONLY IF dryer details are actually provided
         if (dryerDetails && dryerDetails.meterStart !== undefined && dryerDetails.meterEnd !== undefined) {
-            const units = Number(dryerDetails.meterEnd) - Number(dryerDetails.meterStart);
+            const units = Number(
+                (Number(dryerDetails.meterEnd) - Number(dryerDetails.meterStart)).toFixed(2)
+            );
             // rollerPoints will automatically be included via spread operator
             processedDryerDetails = { ...dryerDetails, units };
         }
@@ -63,7 +65,9 @@ export const updateProduction = async (req, res) => {
             updatedData.dryerDetails.meterEnd !== undefined && 
             updatedData.dryerDetails.meterStart !== undefined) {
             
-            updatedData.dryerDetails.units = Number(updatedData.dryerDetails.meterEnd) - Number(updatedData.dryerDetails.meterStart);
+            updatedData.dryerDetails.units = Number(
+                (Number(updatedData.dryerDetails.meterEnd) - Number(updatedData.dryerDetails.meterStart)).toFixed(2)
+            );
         }
         
         // Note: updatedData.selectedTeaWeight is automatically applied to the document via findByIdAndUpdate

@@ -22,6 +22,10 @@ const subscriptionSchema = new mongoose.Schema({
     type: String, 
     default: 'Packing' 
   },
+  sections: {
+    type: [String],
+    default: []
+  },
   userId: { 
     type: mongoose.Schema.Types.ObjectId, 
     ref: 'User' 
@@ -29,6 +33,7 @@ const subscriptionSchema = new mongoose.Schema({
 }, { timestamps: true });
 
 subscriptionSchema.index({ role: 1 });
+subscriptionSchema.index({ userId: 1 });
 
 const Subscription = mongoose.model("Subscription", subscriptionSchema);
 export default Subscription;

@@ -6,7 +6,7 @@ import cors from 'cors';
 import helmet from 'helmet';
 import mongoSanitize from 'express-mongo-sanitize';
 import cron from 'node-cron'; 
-import { verifyToken, authorizeSection } from './middleware/auth.js'; 
+import { verifyToken, authorizeRoles, authorizeSection } from './middleware/auth.js'; 
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js'; 
 import { activityLogger } from './middleware/activityLogger.js';
 
@@ -24,6 +24,8 @@ import dehydratorRouter from './routes/dehydratorRoutes.js';
 import costOfProductionRouter from './routes/costOfProductionRoutes.js';
 import authRouter from './routes/authRoutes.js';
 import systemSettingRouter from './routes/systemSettingRoutes.js';
+import aiRouter from './routes/aiRoutes.js';
+import adminRouter from './routes/adminRoutes.js';
 import rawMaterialCostRoutes from './routes/rawMaterialCostRoutes.js';
 import userRouter from './routes/userRoutes.js';
 import sellingDetailsRouter from './routes/sellingDetailsRoutes.js';
@@ -120,7 +122,7 @@ app.use(cors(corsOptions));
 app.options('*', cors(corsOptions));
 
 // Middleware 
-app.use(bodyParser.json());
+app.use(bodyParser.json({ limit: '25mb' }));
 
 // Sanitize user-supplied data to prevent MongoDB Operator Injection
 app.use(mongoSanitize());
@@ -171,6 +173,8 @@ cron.schedule('0 2 * * *', async () => {
 app.use('/api/notifications', notificationRoutes);
 app.use('/api/auth', authRouter); 
 app.use('/api/system-settings', systemSettingRouter);
+app.use('/api/ai', verifyToken, aiRouter);
+app.use('/api/admin', verifyToken, authorizeRoles('Admin', 'Developer'), adminRouter);
 app.use('/api/users', userRouter); 
 
 // Handmade Section Routes

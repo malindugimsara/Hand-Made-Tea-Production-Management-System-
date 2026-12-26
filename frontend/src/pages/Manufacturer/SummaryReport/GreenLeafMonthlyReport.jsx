@@ -3,6 +3,7 @@ import toast from "react-hot-toast";
 import { Calendar, RefreshCw, Languages, FileDown, Award, TrendingUp, TrendingDown, Minus, Edit3 } from "lucide-react";
 import jsPDF from "jspdf";
 import html2canvas from "html2canvas";
+import AIReportAnalyzer from "@/components/AIReportAnalyzer";
 
 export default function GreenLeafMonthlyReport() {
   const BACKEND_URL = import.meta.env.VITE_BACKEND_URL;
@@ -439,6 +440,39 @@ export default function GreenLeafMonthlyReport() {
           </div>
 
           <div className="flex gap-2 sm:gap-3 w-full sm:w-auto h-10 sm:h-auto">
+            <AIReportAnalyzer
+              reportTitle="Monthly Green Leaf Quality Evaluation"
+              sectionName="Manufacturer"
+              disabled={loading || !reportData}
+              reportData={
+                !reportData
+                  ? null
+                  : {
+                      recordCount: reportData.currentStats?.items?.length || 0,
+                      filters: {
+                        month: selectedMonth,
+                        currentMonth: reportData.currMonthNameEN,
+                        previousMonth: reportData.prevMonthNameEN,
+                      },
+                      totals: {
+                        totalLeavesKg: reportData.currentStats?.grandTotal || 0,
+                        currentAvgBestPct: reportData.currentStats?.avgBest || 0,
+                        currentAvgBelowBestPct: reportData.currentStats?.avgBelow || 0,
+                        currentAvgPoorPct: reportData.currentStats?.avgPoor || 0,
+                        prevAvgBestPct: reportData.prevStats?.avgBest || 0,
+                      },
+                      rows: (reportData.currentStats?.items || []).map((item) => ({
+                        route: item.displayRoute || item.route,
+                        rank: item.rank,
+                        bestPct: item.bestPct,
+                        belowBestPct: item.belowPct,
+                        poorPct: item.poorPct,
+                        totalKg: item.totalWeight,
+                      })),
+                    }
+              }
+            />
+
             <button
               onClick={generatePDF}
               disabled={loading || !reportData || isGeneratingPDF}

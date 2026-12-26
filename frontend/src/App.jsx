@@ -1,5 +1,5 @@
 import React, { useState, useEffect, Suspense, lazy } from 'react'; 
-import { BrowserRouter, Routes, Route, Navigate, Outlet } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, Outlet, useLocation } from 'react-router-dom';
 import toast, { Toaster } from 'react-hot-toast';
 import { Analytics } from "@vercel/analytics/react";
 import LoadingSpinner from './components/LoadingSpinner';
@@ -8,13 +8,13 @@ import { PackingRoutes } from './pages/PackingRoutes';
 import FactoryRouter from './pages/FactoryRouter';
 import LocalSaleRouter from './pages/LocalSaleRouter';
 import ManufacturerRouter from './pages/ManufacturerRouter';
+import AdminRouter from './pages/AdminRouter';
 import api from './services/api';
 import { ChristmasProvider } from './context/ChristmasContext';
 import { SnowfallOverlay } from './components/christmas/ChristmasEffects';
 
 // Route-based Code Splitting (Lazy-loaded chunks)
 const Login = lazy(() => import('./pages/Login'));
-const AdminSettings = lazy(() => import('./pages/Admin/AdminSettings'));
 const DeveloperSection = lazy(() => import('./pages/systerm update/DeveloperSection'));
 const SystemUpdates = lazy(() => import('./pages/systerm update/SystemUpdates'));
 const SystemBackup = lazy(() => import('./pages/systerm update/SystemBackup'));
@@ -49,69 +49,102 @@ const DeveloperRoute = () => {
   return <Outlet />;
 };
 
-export default function App() {
+function NotificationManager() {
+  const location = useLocation();
   const [showNotificationBtn, setShowNotificationBtn] = useState(false);
 
-  useEffect(() => {
-    if ('Notification' in window) {
-      if (Notification.permission === 'default') {
-        setShowNotificationBtn(true);
-      }
+  const subscribeToNotifications = async ({ silent = false } = {}) => {
+    if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
+      if (!silent) toast.error('Service Worker / Push not supported in this browser.');
+      return;
     }
-  }, []);
 
-  const subscribeToNotifications = async () => {
-    if ('serviceWorker' in navigator) {
-      try {
-        const register = await navigator.serviceWorker.register('/sw.js', { scope: '/' });
+    const token = localStorage.getItem('token');
+    const userRole = (localStorage.getItem('userRole') || '').toLowerCase();
+    if (!token || userRole === 'viewer' || userRole === 'view') return;
 
-        const subscription = await register.pushManager.subscribe({
+    try {
+      const register = await navigator.serviceWorker.register('/sw.js', { scope: '/' });
+      await navigator.serviceWorker.ready;
+
+      let subscription = await register.pushManager.getSubscription();
+      if (!subscription && !silent) {
+        subscription = await register.pushManager.subscribe({
           userVisibleOnly: true,
-          applicationServerKey: urlBase64ToUint8Array(PUBLIC_VAPID_KEY)
+          applicationServerKey: urlBase64ToUint8Array(PUBLIC_VAPID_KEY),
         });
-
-        const userRole = localStorage.getItem('userRole') || 'Unknown';
-
-        const payload = {
-          ...subscription.toJSON(), 
-          role: userRole,           
-          section: "Packing"        
-        };
-
-        await api.post('/api/notifications/subscribe', payload);
-
-        toast.success("Notifications Enabled Successfully!");
-        setShowNotificationBtn(false);
-
-      } catch (error) {
-        console.error('Subscription error:', error);
-        toast.error("Cannot subscribe to notifications");
       }
-    } else {
-      toast.error("Service Worker not supported in this browser.");
+      if (!subscription) return;
+
+      const res = await api.post('/api/notifications/subscribe', {
+        ...subscription.toJSON(),
+        silent,
+      });
+
+      if (res.ok && !silent) {
+        toast.success('Notifications Enabled Successfully!');
+        setShowNotificationBtn(false);
+      } else if (!res.ok && !silent) {
+        const err = await res.json().catch(() => ({}));
+        toast.error(err.error || 'Cannot subscribe to notifications');
+      }
+    } catch (error) {
+      console.error('Subscription error:', error);
+      if (!silent) toast.error('Cannot subscribe to notifications');
     }
   };
 
+  useEffect(() => {
+    const token = localStorage.getItem('token');
+    const userRole = (localStorage.getItem('userRole') || '').toLowerCase();
+    const isViewer = userRole === 'viewer' || userRole === 'view';
+
+    if (!token || isViewer || !('Notification' in window) || !PUBLIC_VAPID_KEY) {
+      setShowNotificationBtn(false);
+      return;
+    }
+
+    if (Notification.permission === 'default') {
+      setShowNotificationBtn(true);
+    } else {
+      setShowNotificationBtn(false);
+      if (Notification.permission === 'granted') {
+        const username = localStorage.getItem('username') || 'user';
+        const syncKey = `push_synced_${username}`;
+        if (!sessionStorage.getItem(syncKey)) {
+          sessionStorage.setItem(syncKey, '1');
+          subscribeToNotifications({ silent: true });
+        }
+      }
+    }
+  }, [location.pathname]);
+
+  if (!showNotificationBtn) return null;
+
+  return (
+    <button
+      onClick={() => subscribeToNotifications({ silent: false })}
+      style={{
+        position: 'fixed', bottom: '20px', right: '20px', zIndex: 9999,
+        padding: '10px 15px', backgroundColor: '#1B6A31', color: 'white',
+        border: '1px solid rgba(250, 204, 21, 0.5)', borderRadius: '12px', cursor: 'pointer',
+        fontWeight: 700, fontSize: '13px',
+        boxShadow: '0 8px 20px rgba(20, 83, 45, 0.25)'
+      }}
+    >
+      🔔 Enable Notifications
+    </button>
+  );
+}
+
+export default function App() {
   return (
     <ChristmasProvider>
       <BrowserRouter>
         <Toaster position="top-center" />
         <SnowfallOverlay />
         <Analytics />
-
-      {showNotificationBtn && (
-        <button
-          onClick={subscribeToNotifications}
-          style={{
-            position: 'fixed', bottom: '20px', right: '20px', zIndex: 9999,
-            padding: '10px 15px', backgroundColor: '#10b981', color: 'white',
-            border: 'none', borderRadius: '8px', cursor: 'pointer',
-            boxShadow: '0 4px 6px rgba(0,0,0,0.1)'
-          }}
-        >
-          🔔 Enable Notifications
-        </button>
-      )}
+        <NotificationManager />
 
       <Suspense fallback={<LoadingSpinner />}>
         <Routes>
@@ -121,7 +154,7 @@ export default function App() {
 
           {/* Protected */}
           <Route element={<ProtectedRoute />}>
-            <Route path="/admin/settings" element={<AdminSettings />} />
+            {AdminRouter()}
             
             {/* Developer Only Routes */}
             <Route element={<DeveloperRoute />}>

@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { Search, FileSpreadsheet, RefreshCw, AlertCircle, FileText, Trash2 } from 'lucide-react';
 import toast from 'react-hot-toast';
-import PDFDownloader from '@/components/PDFDownloader'; 
+import PDFDownloader from '@/components/PDFDownloader';
+import AIReportAnalyzer from '@/components/AIReportAnalyzer'; 
 import ExcelJS from 'exceljs';
 import { saveAs } from 'file-saver';
 
@@ -582,7 +583,25 @@ export default function MonthEndSummary() {
                     <p className="text-gray-500 dark:text-gray-400 mt-1 text-sm">Consolidated view of Daily Summaries and Issue Deductions</p>
                 </div>
 
-                <div className="flex items-center gap-3 w-full md:w-auto">
+                <div className="flex flex-wrap items-center gap-3 w-full md:w-auto">
+                    <AIReportAnalyzer
+                        reportTitle={`Month End Summary (${getMonthName()})`}
+                        sectionName="Local Sale"
+                        disabled={isLoading || filteredDates.length === 0}
+                        reportData={
+                            filteredDates.length === 0
+                                ? null
+                                : {
+                                    recordCount: filteredDates.length,
+                                    filters: { month, searchQuery: searchQuery || 'All' },
+                                    totals: {
+                                        totalOutByItem: currentTotals.out,
+                                        totalInByItem: currentTotals.in,
+                                        freeIssues: currentTotals.free,
+                                    },
+                                }
+                        }
+                    />
                     <div className="[&>button]:bg-blue-50 [&>button]:text-blue-600 [&>button]:border [&>button]:border-blue-200 [&>button]:px-4 [&>button]:py-2 [&>button]:rounded-lg [&>button]:font-semibold [&>button]:flex [&>button]:items-center [&>button]:gap-2 [&>button]:text-sm hover:[&>button]:bg-blue-100 dark:[&>button]:bg-blue-900/20 dark:[&>button]:border-blue-800/50 dark:hover:[&>button]:bg-blue-900/40 transition-colors">
                         <PDFDownloader
                             title={`MONTH END SUMMARY - ${getMonthName()}`}

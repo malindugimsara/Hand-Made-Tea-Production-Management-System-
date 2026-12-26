@@ -4,6 +4,7 @@ import { Calculator, DollarSign, Info, Calendar, FileDown, Save, X, AlertCircle,
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable'; 
 import PDFDownloader from '@/components/PDFDownloader'; 
+import AIReportAnalyzer from '@/components/AIReportAnalyzer';
 
 import {
     AlertDialog,
@@ -818,6 +819,37 @@ export default function CostOfProduction() {
                         />
                     </div>
                 )}
+
+                <AIReportAnalyzer
+                    reportTitle="Cost of Production Summary"
+                    sectionName="H/T Factory"
+                    disabled={loading || records.length === 0}
+                    reportData={
+                        records.length === 0
+                            ? null
+                            : {
+                                recordCount: records.length,
+                                filters: {
+                                    month: selectedMonth,
+                                    monthlyGlRate,
+                                    labourRate,
+                                    electricityRate,
+                                },
+                                totals: {
+                                    grandTotalLKR: Number((grandTotalAllTeas || 0).toFixed(2)),
+                                },
+                                rows: records.map((r) => ({
+                                    teaType: r.teaType,
+                                    totalCostLKR: Number((r.totalCost || 0).toFixed(2)),
+                                    madeTeaKg: Number((r.madeTeaWeight || 0).toFixed(2)),
+                                    costPerKg:
+                                        r.madeTeaWeight > 0
+                                            ? Number(((r.totalCost || 0) / r.madeTeaWeight).toFixed(2))
+                                            : 0,
+                                })),
+                            }
+                    }
+                />
 
                 <button 
                     onClick={handleSaveToDatabase}

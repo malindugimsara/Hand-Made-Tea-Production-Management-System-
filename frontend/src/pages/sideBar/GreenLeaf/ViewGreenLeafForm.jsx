@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import { MdOutlineDeleteOutline, MdOutlineEdit } from "react-icons/md";
 import PDFDownloader from "@/components/PDFDownloader";
+import AIReportAnalyzer from "@/components/AIReportAnalyzer";
 
 import {
   AlertDialog,
@@ -83,6 +84,22 @@ export default function GreenLeafForm() {
   const [records, setRecords] = useState([]);
   const [loading, setLoading] = useState(true);
   const [recordToDelete, setRecordToDelete] = useState(null);
+
+  // Format numeric values strictly to 2 decimal places (prevents IEEE 754 float artifacts)
+  const formatFixed2 = (val) => {
+    if (val === null || val === undefined || val === "" || val === "-") return "-";
+    const num = Number(val);
+    if (!Number.isFinite(num) || Math.abs(num) < 1e-9) return "-";
+    return num.toFixed(2);
+  };
+
+  // Format counts/meter readings safely rounded to max 2 decimals without trailing zeros
+  const formatClean2 = (val) => {
+    if (val === null || val === undefined || val === "" || val === "-") return "-";
+    const num = Number(val);
+    if (!Number.isFinite(num)) return "-";
+    return String(Number(num.toFixed(2)));
+  };
 
   const userRole = localStorage.getItem("userRole") || "";
   const isViewer =
@@ -430,15 +447,8 @@ export default function GreenLeafForm() {
         const key = `${record.dryerName}_${record.meterStart}_${record.meterEnd}`;
         const groupInfo = groupMap[key];
         if (groupInfo && groupInfo.count > 1) {
-          const adjustedUnits = Number(record.units) / groupInfo.count;
-          displayUnits = Number.isInteger(adjustedUnits)
-            ? adjustedUnits
-            : adjustedUnits.toFixed(2);
-
-          const adjustedRoller = Number(record.rollerPoints) / groupInfo.count;
-          displayRollerPoints = Number.isInteger(adjustedRoller)
-            ? adjustedRoller
-            : adjustedRoller.toFixed(2);
+          displayUnits = Number(record.units) / groupInfo.count;
+          displayRollerPoints = Number(record.rollerPoints) / groupInfo.count;
           rowColor = groupInfo.pdfColor;
         }
       }
@@ -490,23 +500,21 @@ export default function GreenLeafForm() {
       }
 
       const rowData = [
-        Number(record.totalWeight) === 0 ? "-" : record.totalWeight,
-        Number(record.selectedWeight) === 0 ? "-" : record.selectedWeight,
-        Number(record.returnedWeight) === 0 ? "-" : record.returnedWeight,
+        formatFixed2(record.totalWeight),
+        formatFixed2(record.selectedWeight),
+        formatFixed2(record.returnedWeight),
         record.teaType,
-        Number(record.selectedTeaWeight) === 0 ? "-" : record.selectedTeaWeight,
-        Number(record.madeTeaWeight) === 0 ? "-" : record.madeTeaWeight,
+        formatFixed2(record.selectedTeaWeight),
+        formatFixed2(record.madeTeaWeight),
         outTurnDisplay,
         pdfDryerName,
-        record.meterStart,
-        record.meterEnd,
-        Number(displayUnits) === 0 || displayUnits === "-" ? "-" : displayUnits,
-        Number(displayRollerPoints) === 0 || displayRollerPoints === "-"
-          ? "-"
-          : displayRollerPoints,
+        formatClean2(record.meterStart),
+        formatClean2(record.meterEnd),
+        formatFixed2(displayUnits),
+        formatFixed2(displayRollerPoints),
         Number(record.workerCount) === 0 || record.workerCount === "-"
           ? "-"
-          : record.workerCount,
+          : formatClean2(record.workerCount),
         rollingText,
       ];
 
@@ -523,28 +531,20 @@ export default function GreenLeafForm() {
     tableRows.push({
       data: [
         "TOTAL",
-        totalGL === 0 ? "-" : totalGL.toFixed(2),
-        totalSelectedGL === 0 ? "-" : totalSelectedGL.toFixed(2),
-        totalReturnedGL === 0 ? "-" : totalReturnedGL.toFixed(2),
+        formatFixed2(totalGL),
+        formatFixed2(totalSelectedGL),
+        formatFixed2(totalReturnedGL),
         "-",
-        totalSelectedTeaWeight === 0 ? "-" : totalSelectedTeaWeight.toFixed(2), 
-        totalMadeTea === 0 ? "-" : totalMadeTea.toFixed(3),
+        formatFixed2(totalSelectedTeaWeight),
+        formatFixed2(totalMadeTea),
         totalOutTurnDisplay,
         "-",
         "-",
         "-",
-        totalUnits === 0
-          ? "-"
-          : Number.isInteger(totalUnits)
-            ? totalUnits
-            : totalUnits.toFixed(2),
-        totalRollerPoints === 0
-          ? "-"
-          : Number.isInteger(totalRollerPoints)
-            ? totalRollerPoints
-            : totalRollerPoints.toFixed(2),
-        totalSelectionLabour === 0 ? "-" : totalSelectionLabour,
-        totalHandRollingLabour === 0 ? "-" : totalHandRollingLabour,
+        formatFixed2(totalUnits),
+        formatFixed2(totalRollerPoints),
+        totalSelectionLabour === 0 ? "-" : formatClean2(totalSelectionLabour),
+        totalHandRollingLabour === 0 ? "-" : formatClean2(totalHandRollingLabour),
       ],
       isFooter: true,
     });
@@ -597,6 +597,51 @@ export default function GreenLeafForm() {
                 disabled={loading || filteredRecords.length === 0}
               />
             </div>
+
+            <AIReportAnalyzer
+              reportTitle="Daily Production Log"
+              sectionName="H/T Factory"
+              disabled={loading || filteredRecords.length === 0}
+              reportData={
+                filteredRecords.length === 0
+                  ? null
+                  : {
+                      recordCount: filteredRecords.length,
+                      filters: {
+                        month: filterMonth || "All",
+                        startDate: startDate || "All",
+                        endDate: endDate || "All",
+                        teaType,
+                        dryerType,
+                      },
+                      totals: {
+                        totalGL: Number(totalGL.toFixed(2)),
+                        totalSelectedGL: Number(totalSelectedGL.toFixed(2)),
+                        totalReturnedGL: Number(totalReturnedGL.toFixed(2)),
+                        totalSelectedTeaWeight: Number(totalSelectedTeaWeight.toFixed(2)),
+                        totalMadeTea: Number(totalMadeTea.toFixed(2)),
+                        outTurnPct:
+                          totalSelectedTeaWeight > 0 && totalMadeTea > 0
+                            ? Number(((totalMadeTea / totalSelectedTeaWeight) * 100).toFixed(2))
+                            : 0,
+                        totalUnits: Number(totalUnits.toFixed(2)),
+                        totalRollerPoints: Number(totalRollerPoints.toFixed(2)),
+                        totalSelectionLabour,
+                        totalHandRollingLabour,
+                      },
+                      rows: filteredRecords.slice(0, 25).map((r) => ({
+                        date: r.date,
+                        teaType: r.teaType,
+                        totalGL: Number(r.totalWeight) || 0,
+                        selectedGL: Number(r.selectedWeight) || 0,
+                        returnedGL: Number(r.returnedWeight) || 0,
+                        madeTea: Number(r.madeTeaWeight) || 0,
+                        dryer: r.dryerName,
+                        units: Number(r.units) || 0,
+                      })),
+                    }
+              }
+            />
 
             <button
               onClick={fetchMergedRecords}
@@ -836,20 +881,11 @@ export default function GreenLeafForm() {
 
                                 if (groupInfo && groupInfo.count > 1) {
                                   isSharedDryer = true;
-                                  
-                                  const adjustedUnits =
+                                  displayUnits =
                                     Number(record.units) / groupInfo.count;
-                                  displayUnits = Number.isInteger(adjustedUnits)
-                                    ? adjustedUnits
-                                    : adjustedUnits.toFixed(2);
-                                  const adjustedRoller =
+                                  displayRollerPoints =
                                     Number(record.rollerPoints) /
                                     groupInfo.count;
-                                  displayRollerPoints = Number.isInteger(
-                                    adjustedRoller,
-                                  )
-                                    ? adjustedRoller
-                                    : adjustedRoller.toFixed(2);
                                 }
                               }
 
@@ -914,20 +950,18 @@ export default function GreenLeafForm() {
                                     className={`px-2 sm:px-3 ${paddingY} text-center border-r border-gray-200 dark:border-zinc-800 align-middle ${cellBottomBorder}`}
                                   >
                                     <div className="font-medium">
-                                      {Number(record.totalWeight) === 0
-                                        ? "-"
-                                        : record.totalWeight}
+                                      {formatFixed2(record.totalWeight)}
                                     </div>
                                   </td>
                                   <td
                                     className={`px-2 sm:px-3 ${paddingY} text-center border-r border-gray-200 dark:border-zinc-800 align-middle ${cellBottomBorder}`}
                                   >
                                     <div>
-                                      {Number(record.selectedWeight) === 0 ? (
+                                      {formatFixed2(record.selectedWeight) === "-" ? (
                                         "-"
                                       ) : (
                                         <span className="text-[#1B6A31] dark:text-[#8CC63F] font-bold text-[10px] sm:text-xs bg-[#eef8f2] dark:bg-[#8CC63F]/20 px-1.5 sm:px-2 py-0.5 rounded-full inline-block">
-                                          {record.selectedWeight}
+                                          {formatFixed2(record.selectedWeight)}
                                         </span>
                                       )}
                                     </div>
@@ -936,9 +970,7 @@ export default function GreenLeafForm() {
                                     className={`px-2 sm:px-3 ${paddingY} text-center border-r border-gray-200 dark:border-zinc-800 text-gray-500 align-middle ${cellBottomBorder}`}
                                   >
                                     <div>
-                                      {Number(record.returnedWeight) === 0
-                                        ? "-"
-                                        : record.returnedWeight}
+                                      {formatFixed2(record.returnedWeight)}
                                     </div>
                                   </td>
 
@@ -961,9 +993,7 @@ export default function GreenLeafForm() {
                                     className={`px-2 sm:px-3 ${paddingY} text-center border-r border-gray-200 dark:border-zinc-800 align-middle ${cellBottomBorder}`}
                                   >
                                     <div className="font-medium text-purple-700 dark:text-purple-400">
-                                      {Number(record.selectedTeaWeight) === 0
-                                        ? "-"
-                                        : record.selectedTeaWeight}
+                                      {formatFixed2(record.selectedTeaWeight)}
                                     </div>
                                   </td>
 
@@ -971,9 +1001,7 @@ export default function GreenLeafForm() {
                                     className={`px-2 sm:px-3 ${paddingY} text-center border-r border-gray-200 dark:border-zinc-800 align-middle ${cellBottomBorder}`}
                                   >
                                     <div className="font-bold">
-                                      {Number(record.madeTeaWeight) === 0
-                                        ? "-"
-                                        : record.madeTeaWeight}
+                                      {formatFixed2(record.madeTeaWeight)}
                                     </div>
                                   </td>
                                   
@@ -1005,23 +1033,22 @@ export default function GreenLeafForm() {
                                   <td
                                     className={`px-2 sm:px-3 ${paddingY} text-center border-r border-gray-200 dark:border-zinc-800 text-[10px] sm:text-xs align-middle ${cellBottomBorder}`}
                                   >
-                                    <div>{record.meterStart}</div>
+                                    <div>{formatClean2(record.meterStart)}</div>
                                   </td>
                                   <td
                                     className={`px-2 sm:px-3 ${paddingY} text-center border-r border-gray-200 dark:border-zinc-800 text-[10px] sm:text-xs align-middle ${cellBottomBorder}`}
                                   >
-                                    <div>{record.meterEnd}</div>
+                                    <div>{formatClean2(record.meterEnd)}</div>
                                   </td>
                                   <td
                                     className={`px-2 sm:px-3 ${paddingY} text-center border-r border-gray-200 dark:border-zinc-800 align-middle ${cellBottomBorder}`}
                                   >
                                     <div>
-                                      {Number(displayUnits) === 0 ||
-                                      displayUnits === "-" ? (
+                                      {formatFixed2(displayUnits) === "-" ? (
                                         "-"
                                       ) : (
                                         <span className="font-bold text-orange-600 dark:text-orange-400">
-                                          {displayUnits}
+                                          {formatFixed2(displayUnits)}
                                         </span>
                                       )}
                                     </div>
@@ -1030,12 +1057,11 @@ export default function GreenLeafForm() {
                                     className={`px-2 sm:px-3 ${paddingY} text-center border-r border-gray-200 dark:border-zinc-800 align-middle ${cellBottomBorder}`}
                                   >
                                     <div>
-                                      {Number(displayRollerPoints) === 0 ||
-                                      displayRollerPoints === "-" ? (
+                                      {formatFixed2(displayRollerPoints) === "-" ? (
                                         "-"
                                       ) : (
                                         <span className="font-bold text-orange-600 dark:text-orange-400">
-                                          {displayRollerPoints}
+                                          {formatFixed2(displayRollerPoints)}
                                         </span>
                                       )}
                                     </div>
@@ -1047,7 +1073,7 @@ export default function GreenLeafForm() {
                                     <div className="font-bold text-blue-700 dark:text-blue-400">
                                       {Number(record.workerCount) === 0
                                         ? "-"
-                                        : record.workerCount}
+                                        : formatClean2(record.workerCount)}
                                     </div>
                                   </td>
                                   <td
@@ -1153,17 +1179,13 @@ export default function GreenLeafForm() {
                       </td>
 
                       <td className="px-2 sm:px-3 py-3 sm:py-4 border-r border-gray-200 dark:border-zinc-800 text-[#1B6A31] dark:text-green-500">
-                        {totalGL === 0 ? "-" : totalGL.toFixed(2)}
+                        {formatFixed2(totalGL)}
                       </td>
                       <td className="px-2 sm:px-3 py-3 sm:py-4 border-r border-gray-200 dark:border-zinc-800 text-[#1B6A31] dark:text-green-500">
-                        {totalSelectedGL === 0
-                          ? "-"
-                          : totalSelectedGL.toFixed(2)}
+                        {formatFixed2(totalSelectedGL)}
                       </td>
                       <td className="px-2 sm:px-3 py-3 sm:py-4 border-r border-gray-200 dark:border-zinc-800 text-gray-600 dark:text-gray-400">
-                        {totalReturnedGL === 0
-                          ? "-"
-                          : totalReturnedGL.toFixed(2)}
+                        {formatFixed2(totalReturnedGL)}
                       </td>
 
                       <td className="px-2 sm:px-3 py-3 sm:py-4 border-r border-gray-200 dark:border-zinc-800">
@@ -1172,11 +1194,11 @@ export default function GreenLeafForm() {
                       
                       {/* Added Footer Total for Sel. Tea */}
                       <td className="px-2 sm:px-3 py-3 sm:py-4 border-r border-gray-200 dark:border-zinc-800 text-purple-700 dark:text-purple-400">
-                        {totalSelectedTeaWeight === 0 ? "-" : totalSelectedTeaWeight.toFixed(2)}
+                        {formatFixed2(totalSelectedTeaWeight)}
                       </td>
 
                       <td className="px-2 sm:px-3 py-3 sm:py-4 border-r border-gray-200 dark:border-zinc-800 text-purple-700 dark:text-purple-400">
-                        {totalMadeTea === 0 ? "-" : totalMadeTea.toFixed(3)}
+                        {formatFixed2(totalMadeTea)}
                       </td>
                       
                       <td className="px-2 sm:px-3 py-3 sm:py-4 border-r border-gray-200 dark:border-zinc-800 text-purple-700 dark:text-purple-400">
@@ -1194,29 +1216,21 @@ export default function GreenLeafForm() {
                       </td>
 
                       <td className="px-2 sm:px-3 py-3 sm:py-4 border-r border-gray-200 dark:border-zinc-800 text-orange-600 dark:text-orange-500">
-                        {totalUnits === 0
-                          ? "-"
-                          : Number.isInteger(totalUnits)
-                            ? totalUnits
-                            : totalUnits.toFixed(2)}
+                        {formatFixed2(totalUnits)}
                       </td>
                       <td className="px-2 sm:px-3 py-3 sm:py-4 border-r border-gray-200 dark:border-zinc-800 text-orange-600 dark:text-orange-500">
-                        {totalRollerPoints === 0
-                          ? "-"
-                          : Number.isInteger(totalRollerPoints)
-                            ? totalRollerPoints
-                            : totalRollerPoints.toFixed(2)}
+                        {formatFixed2(totalRollerPoints)}
                       </td>
 
                       <td className="px-2 sm:px-3 py-3 sm:py-4 border-r border-gray-200 dark:border-zinc-800 text-blue-700 dark:text-blue-500">
                         {totalSelectionLabour === 0
                           ? "-"
-                          : totalSelectionLabour}
+                          : formatClean2(totalSelectionLabour)}
                       </td>
                       <td className="px-2 sm:px-3 py-3 sm:py-4 border-r border-gray-200 dark:border-zinc-800 text-blue-700 dark:text-blue-500">
                         {totalHandRollingLabour === 0
                           ? "-"
-                          : totalHandRollingLabour}
+                          : formatClean2(totalHandRollingLabour)}
                       </td>
 
                       {!isViewer && (
