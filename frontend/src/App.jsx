@@ -8,13 +8,13 @@ import { PackingRoutes } from './pages/PackingRoutes';
 import FactoryRouter from './pages/FactoryRouter';
 import LocalSaleRouter from './pages/LocalSaleRouter';
 import ManufacturerRouter from './pages/ManufacturerRouter';
+import AdminRouter from './pages/AdminRouter';
 import api from './services/api';
 import { ChristmasProvider } from './context/ChristmasContext';
 import { SnowfallOverlay } from './components/christmas/ChristmasEffects';
 
 // Route-based Code Splitting (Lazy-loaded chunks)
 const Login = lazy(() => import('./pages/Login'));
-const AdminSettings = lazy(() => import('./pages/Admin/AdminSettings'));
 const DeveloperSection = lazy(() => import('./pages/systerm update/DeveloperSection'));
 const SystemUpdates = lazy(() => import('./pages/systerm update/SystemUpdates'));
 const SystemBackup = lazy(() => import('./pages/systerm update/SystemBackup'));
@@ -121,7 +121,7 @@ export default function App() {
 
           {/* Protected */}
           <Route element={<ProtectedRoute />}>
-            <Route path="/admin/settings" element={<AdminSettings />} />
+            {AdminRouter()}
             
             {/* Developer Only Routes */}
             <Route element={<DeveloperRoute />}>

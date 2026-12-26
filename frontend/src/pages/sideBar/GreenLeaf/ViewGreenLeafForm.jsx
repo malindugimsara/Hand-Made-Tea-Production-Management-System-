@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import { MdOutlineDeleteOutline, MdOutlineEdit } from "react-icons/md";
 import PDFDownloader from "@/components/PDFDownloader";
+import AIReportAnalyzer from "@/components/AIReportAnalyzer";
 
 import {
   AlertDialog,
@@ -596,6 +597,51 @@ export default function GreenLeafForm() {
                 disabled={loading || filteredRecords.length === 0}
               />
             </div>
+
+            <AIReportAnalyzer
+              reportTitle="Daily Production Log"
+              sectionName="H/T Factory"
+              disabled={loading || filteredRecords.length === 0}
+              reportData={
+                filteredRecords.length === 0
+                  ? null
+                  : {
+                      recordCount: filteredRecords.length,
+                      filters: {
+                        month: filterMonth || "All",
+                        startDate: startDate || "All",
+                        endDate: endDate || "All",
+                        teaType,
+                        dryerType,
+                      },
+                      totals: {
+                        totalGL: Number(totalGL.toFixed(2)),
+                        totalSelectedGL: Number(totalSelectedGL.toFixed(2)),
+                        totalReturnedGL: Number(totalReturnedGL.toFixed(2)),
+                        totalSelectedTeaWeight: Number(totalSelectedTeaWeight.toFixed(2)),
+                        totalMadeTea: Number(totalMadeTea.toFixed(2)),
+                        outTurnPct:
+                          totalSelectedTeaWeight > 0 && totalMadeTea > 0
+                            ? Number(((totalMadeTea / totalSelectedTeaWeight) * 100).toFixed(2))
+                            : 0,
+                        totalUnits: Number(totalUnits.toFixed(2)),
+                        totalRollerPoints: Number(totalRollerPoints.toFixed(2)),
+                        totalSelectionLabour,
+                        totalHandRollingLabour,
+                      },
+                      rows: filteredRecords.slice(0, 25).map((r) => ({
+                        date: r.date,
+                        teaType: r.teaType,
+                        totalGL: Number(r.totalWeight) || 0,
+                        selectedGL: Number(r.selectedWeight) || 0,
+                        returnedGL: Number(r.returnedWeight) || 0,
+                        madeTea: Number(r.madeTeaWeight) || 0,
+                        dryer: r.dryerName,
+                        units: Number(r.units) || 0,
+                      })),
+                    }
+              }
+            />
 
             <button
               onClick={fetchMergedRecords}

@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import toast from 'react-hot-toast';
 import { RefreshCw, PackageSearch, Warehouse, FilterX, ArrowDownToLine, ArrowUpFromLine, Droplet, Package, AlertTriangle, Settings2 } from "lucide-react";
 import PDFDownloader from '@/components/PDFDownloader';
+import AIReportAnalyzer from '@/components/AIReportAnalyzer';
 
 // --- COLOR MAPPINGS ---
 const getTeaColor = (product) => {
@@ -315,7 +316,32 @@ export default function ViewPackingStock() {
                     <p className="text-sm text-gray-500 dark:text-gray-400 mt-2 font-medium">Real-time overview of Bulk Tea and Raw Materials. <br/><span className="text-[#0d9488] font-bold">* Stock automatically updates during transactions.</span></p>
                 </div>
                 
-                <div className="flex items-center gap-3">
+                <div className="flex flex-wrap items-center gap-3">
+                    <AIReportAnalyzer
+                        reportTitle="Central Inventory Stock"
+                        sectionName="Packing Section"
+                        disabled={loading || (filteredTeaStocks.length === 0 && filteredFlavorStocks.length === 0 && filteredPackingStocks.length === 0)}
+                        reportData={
+                            loading
+                                ? null
+                                : {
+                                    recordCount: filteredTeaStocks.length + filteredFlavorStocks.length + filteredPackingStocks.length,
+                                    filters: { activeTab, searchQuery: searchQuery || 'All' },
+                                    totals: {
+                                        totalTeaCurrentStock: Number(totalCurrentStock.toFixed(2)),
+                                        totalTeaTransIn: Number(totalTransIn.toFixed(2)),
+                                        totalTeaIssued: Number(totalIssue.toFixed(2)),
+                                        zeroStockTeaItems: filteredZeroTeaStocks.length,
+                                    },
+                                    rows: filteredTeaStocks.slice(0, 20).map((s) => ({
+                                        product: `${s.productName} (${s.teaGrade || s.grade || '-'})`,
+                                        currentStock: Number(s.currentStock) || 0,
+                                        transIn: Number(s.transInAmount) || 0,
+                                        issued: Number(s.issueAmount) || 0,
+                                    })),
+                                }
+                        }
+                    />
                     <PDFDownloader 
                         title={getPdfTitle()}
                         subtitle={`Filters -> Search: ${searchQuery || 'All'}`}

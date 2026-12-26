@@ -3,10 +3,11 @@ import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { 
     Settings, Users, UserPlus, ShieldAlert, LogOut, LayoutGrid, 
-    ChevronDown, Leaf, Package, Factory, Store, ClipboardList 
+    ChevronDown, Leaf, Package, Factory, Store, ClipboardList, Sparkles 
 } from 'lucide-react';
 import ManageUsers from './ManageUsers'; 
 import CreateUserForm from './CreateUserForm'; 
+import AIAnalyze from './AIAnalyze';
 import { FairyLightsStrip, SnowToggleButton } from '@/components/christmas/ChristmasEffects';
 
 export default function AdminSettings() {
@@ -68,7 +69,7 @@ export default function AdminSettings() {
     const currentModule = systemModules.find(mod => mod.id === 'admin'); // Currently on Admin Settings page
 
     return (
-        <div className="p-4 md:p-8 max-w-7xl mx-auto min-h-screen bg-transparent transition-colors duration-300">
+        <div className="p-4 md:p-8 max-w-[1440px] mx-auto min-h-screen bg-transparent transition-colors duration-300">
             <FairyLightsStrip count={18} className="-mt-4 md:-mt-8 mb-3" />
             
             {/* --- Header Section (Title + Actions) --- */}
@@ -161,6 +162,18 @@ export default function AdminSettings() {
                         <UserPlus size={18} /> Create New User
                     </button>
 
+                    <button
+                        onClick={() => setActiveTab('ai-analyze')}
+                        className={`flex items-center gap-3 px-4 py-3.5 rounded-xl font-bold transition-all ${
+                            activeTab === 'ai-analyze'
+                                ? 'bg-gradient-to-r from-[#14532D] to-[#1B6A31] text-[#FEF9C3] shadow-md border border-[#EAB308]/60'
+                                : 'bg-white dark:bg-zinc-900 text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-zinc-800 border border-gray-200 dark:border-zinc-800'
+                        }`}
+                    >
+                        <Sparkles size={18} className={activeTab === 'ai-analyze' ? 'text-[#FACC15]' : 'text-[#1B6A31]'} />
+                        AI Analyze
+                    </button>
+
                     <div className="mt-4 p-4 bg-orange-50 dark:bg-orange-950/30 border border-orange-200 dark:border-orange-900/50 rounded-xl text-orange-800 dark:text-orange-300 text-xs font-semibold leading-relaxed">
                         <ShieldAlert size={16} className="mb-2" />
                         Admin settings modify core system access. Assign user permissions carefully.
@@ -171,6 +184,7 @@ export default function AdminSettings() {
                 <div className="flex-1 bg-white dark:bg-zinc-900 rounded-2xl shadow-sm border border-gray-200 dark:border-zinc-800 p-4 md:p-8 min-h-[600px]">
                     {activeTab === 'manage' && <ManageUsers />}
                     {activeTab === 'create' && <CreateUserForm onSuccess={() => setActiveTab('manage')} />}
+                    {activeTab === 'ai-analyze' && <AIAnalyze />}
                 </div>
             </div>
         </div>
