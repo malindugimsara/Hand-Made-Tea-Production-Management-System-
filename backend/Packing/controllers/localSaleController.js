@@ -24,7 +24,8 @@ const getBaseTeaGrade = (productName) => {
     "black t/b", "english afternoon", "awurudu special",
   ];
   const pekoe = ["pekoe", "rose tea"];
-  const ff = ["ceylon premium - ff"];
+  const ff = [];
+  const ffSp = ["ceylon premium", "ceylon premium - ff", "ceylon premium - ff sp"];
   const op = ["op", "hibiscus"];
   const fbop = ["ceylon supreme"];
 
@@ -78,11 +79,49 @@ const getBaseTeaGrade = (productName) => {
   if (bopfSp.includes(p)) return "BOPF SP";
   if (pekoe.includes(p)) return "Pekoe";
   if (ff.includes(p)) return "FF";
+  if (ffSp.includes(p) || p.includes("ceylon premium")) return "FF SP";
   if (op.includes(p)) return "OP";
   if (fbop.includes(p)) return "FBOP";
   if (standaloneMap[p]) return standaloneMap[p];
 
   return productName;
+};
+
+/** Aggregate base tea grade and raw/packing material quantities from local sale items. */
+const aggregateSaleRequirements = (items = []) => {
+  const requiredTea = {};
+  const requiredRM = {};
+
+  for (const item of items) {
+    const hasExplicitZeroBase =
+      item.baseTeaQtyKg !== undefined &&
+      item.baseTeaQtyKg !== null &&
+      Number(item.baseTeaQtyKg) === 0 &&
+      Number(item.rawMaterialQtyKg) > 0;
+    const teaQty = hasExplicitZeroBase
+      ? 0
+      : (Number(item.baseTeaQtyKg) || Number(item.totalQtyKg) || 0);
+
+    if (teaQty > 0) {
+      const baseGrade = getBaseTeaGrade(item.product);
+      requiredTea[baseGrade] = (requiredTea[baseGrade] || 0) + teaQty;
+    }
+
+    if (item.rawMaterialName && Number(item.rawMaterialQtyKg) > 0) {
+      const rmName = item.rawMaterialName.toLowerCase().trim();
+      requiredRM[rmName] = (requiredRM[rmName] || 0) + Number(item.rawMaterialQtyKg);
+    }
+    if (item.packingMaterials && item.packingMaterials.length > 0) {
+      for (const pm of item.packingMaterials) {
+        if (pm.name && Number(pm.qty) > 0) {
+          const pmName = pm.name.toLowerCase().trim();
+          requiredRM[pmName] = (requiredRM[pmName] || 0) + Number(pm.qty);
+        }
+      }
+    }
+  }
+
+  return { requiredTea, requiredRM };
 };
 
 // @desc    Create a new local sale record
@@ -108,27 +147,7 @@ export const createLocalSale = async (req, res) => {
     // ====================================================================
     // 1. AGGREGATE QUANTITIES 
     // ====================================================================
-    const requiredTea = {};
-    const requiredRM = {};
-
-    for (const item of salesItems) {
-      const baseGrade = getBaseTeaGrade(item.product);
-      const teaQty = Number(item.baseTeaQtyKg) || Number(item.totalQtyKg) || 0;
-      requiredTea[baseGrade] = (requiredTea[baseGrade] || 0) + teaQty;
-
-      if (item.rawMaterialName && Number(item.rawMaterialQtyKg) > 0) {
-        const rmName = item.rawMaterialName.toLowerCase().trim();
-        requiredRM[rmName] = (requiredRM[rmName] || 0) + Number(item.rawMaterialQtyKg);
-      }
-      if (item.packingMaterials && item.packingMaterials.length > 0) {
-        for (const pm of item.packingMaterials) {
-          if (pm.name && Number(pm.qty) > 0) {
-            const pmName = pm.name.toLowerCase().trim();
-            requiredRM[pmName] = (requiredRM[pmName] || 0) + Number(pm.qty);
-          }
-        }
-      }
-    }
+    const { requiredTea, requiredRM } = aggregateSaleRequirements(salesItems);
 
     // ====================================================================
     // 2. PRE-VALIDATION: CHECK IF ENOUGH STOCK IS AVAILABLE 
@@ -138,7 +157,7 @@ export const createLocalSale = async (req, res) => {
       if (session) stockQuery.session(session);
       const stock = await stockQuery;
       const available = stock ? stock.totalBulkStockKg || 0 : 0;
-      if (requestedQty > available) {
+      if (requestedQty > available + 1e-6) {
         if (session) await session.abortTransaction();
         return res.status(400).json({ message: `Insufficient stock for Tea Grade: ${grade}. Available: ${available.toFixed(2)} kg, Requested: ${requestedQty.toFixed(2)} kg` });
       }
@@ -149,7 +168,7 @@ export const createLocalSale = async (req, res) => {
       if (session) rmQuery.session(session);
       const stock = await rmQuery;
       const available = stock ? stock.totalQuantity || 0 : 0;
-      if (requestedQty > available) {
+      if (requestedQty > available + 1e-6) {
         if (session) await session.abortTransaction();
         return res.status(400).json({ message: `Insufficient stock for Material: ${name}. Available: ${available.toFixed(2)}, Requested: ${requestedQty.toFixed(2)}` });
       }
@@ -267,52 +286,12 @@ export const updateLocalSale = async (req, res) => {
     }
 
     // 1. Calculate previous quantities from existing record
-    const oldTea = {};
-    const oldRM = {};
-
-    for (const item of saleRecord.salesItems) {
-      const baseGrade = getBaseTeaGrade(item.product);
-      const teaQty = Number(item.baseTeaQtyKg) || Number(item.totalQtyKg) || 0;
-      oldTea[baseGrade] = (oldTea[baseGrade] || 0) + teaQty;
-
-      if (item.rawMaterialName && Number(item.rawMaterialQtyKg) > 0) {
-        const rmName = item.rawMaterialName.toLowerCase().trim();
-        oldRM[rmName] = (oldRM[rmName] || 0) + Number(item.rawMaterialQtyKg);
-      }
-      if (item.packingMaterials && item.packingMaterials.length > 0) {
-        for (const pm of item.packingMaterials) {
-          if (pm.name && Number(pm.qty) > 0) {
-            const pmName = pm.name.toLowerCase().trim();
-            oldRM[pmName] = (oldRM[pmName] || 0) + Number(pm.qty);
-          }
-        }
-      }
-    }
+    const { requiredTea: oldTea, requiredRM: oldRM } = aggregateSaleRequirements(saleRecord.salesItems);
 
     // 2. Calculate newly requested quantities
-    const requiredTea = {};
-    const requiredRM = {};
-
-    if (salesItems) {
-      for (const item of salesItems) {
-        const baseGrade = getBaseTeaGrade(item.product);
-        const teaQty = Number(item.baseTeaQtyKg) || Number(item.totalQtyKg) || 0;
-        requiredTea[baseGrade] = (requiredTea[baseGrade] || 0) + teaQty;
-
-        if (item.rawMaterialName && Number(item.rawMaterialQtyKg) > 0) {
-          const rmName = item.rawMaterialName.toLowerCase().trim();
-          requiredRM[rmName] = (requiredRM[rmName] || 0) + Number(item.rawMaterialQtyKg);
-        }
-        if (item.packingMaterials && item.packingMaterials.length > 0) {
-          for (const pm of item.packingMaterials) {
-            if (pm.name && Number(pm.qty) > 0) {
-              const pmName = pm.name.toLowerCase().trim();
-              requiredRM[pmName] = (requiredRM[pmName] || 0) + Number(pm.qty);
-            }
-          }
-        }
-      }
-    }
+    const { requiredTea, requiredRM } = salesItems
+      ? aggregateSaleRequirements(salesItems)
+      : { requiredTea: {}, requiredRM: {} };
 
     // 3. Pre-Validation
     for (const [grade, requestedQty] of Object.entries(requiredTea)) {
@@ -323,7 +302,7 @@ export const updateLocalSale = async (req, res) => {
       const willBeReturned = oldTea[grade] || 0;
       const totalAvailableForUpdate = currentAvailable + willBeReturned;
 
-      if (requestedQty > totalAvailableForUpdate) {
+      if (requestedQty > totalAvailableForUpdate + 1e-6) {
         if (session) await session.abortTransaction();
         return res.status(400).json({ message: `Insufficient stock for Tea Grade: ${grade}. Available to use: ${totalAvailableForUpdate.toFixed(2)} kg, Requested: ${requestedQty.toFixed(2)} kg` });
       }
@@ -337,7 +316,7 @@ export const updateLocalSale = async (req, res) => {
       const willBeReturned = oldRM[name] || 0;
       const totalAvailableForUpdate = currentAvailable + willBeReturned;
 
-      if (requestedQty > totalAvailableForUpdate) {
+      if (requestedQty > totalAvailableForUpdate + 1e-6) {
         if (session) await session.abortTransaction();
         return res.status(400).json({ message: `Insufficient stock for Material: ${name}. Available to use: ${totalAvailableForUpdate.toFixed(2)}, Requested: ${requestedQty.toFixed(2)}` });
       }
@@ -470,27 +449,7 @@ export const deleteLocalSale = async (req, res) => {
     }
 
     // Aggregate what needs to be returned first
-    const oldTea = {};
-    const oldRM = {};
-
-    for (const item of saleRecord.salesItems) {
-      const baseGrade = getBaseTeaGrade(item.product);
-      const teaQty = Number(item.baseTeaQtyKg) || Number(item.totalQtyKg) || 0;
-      oldTea[baseGrade] = (oldTea[baseGrade] || 0) + teaQty;
-
-      if (item.rawMaterialName && Number(item.rawMaterialQtyKg) > 0) {
-        const rmName = item.rawMaterialName.toLowerCase().trim();
-        oldRM[rmName] = (oldRM[rmName] || 0) + Number(item.rawMaterialQtyKg);
-      }
-      if (item.packingMaterials && item.packingMaterials.length > 0) {
-        for (const pm of item.packingMaterials) {
-          if (pm.name && Number(pm.qty) > 0) {
-            const pmName = pm.name.toLowerCase().trim();
-            oldRM[pmName] = (oldRM[pmName] || 0) + Number(pm.qty);
-          }
-        }
-      }
-    }
+    const { requiredTea: oldTea, requiredRM: oldRM } = aggregateSaleRequirements(saleRecord.salesItems);
 
     // 1. REVERSE TEA STOCK
     for (const [grade, amountToReturn] of Object.entries(oldTea)) {

@@ -137,7 +137,8 @@ export const getBaseTeaGrade = (productName) => {
   ];
   const pekoe = ["pekoe", "rose tea"];
   const pekoe1 = ["mix flower"];
-  const ff = ["ceylon premium - ff"];
+  const ff = [];
+  const ffSp = ["ceylon premium", "ceylon premium - ff", "ceylon premium - ff sp"];
   const op = ["op", "hibiscus"];
   const fbop = ["ceylon supreme"];
   const purpletea = ["arabic tea", "christmas tea", "christmass tea"];
@@ -186,6 +187,7 @@ export const getBaseTeaGrade = (productName) => {
   if (pekoe.includes(p)) return "Pekoe";
   if (pekoe1.includes(p)) return "Pekoe 1";
   if (ff.includes(p)) return "FF";
+  if (ffSp.includes(p) || p.includes("ceylon premium")) return "FF SP";
   if (op.includes(p)) return "OP";
   if (fbop.includes(p)) return "FBOP";
   if (purpletea.includes(p) || p.includes("christmas")) return "Purple Tea";
@@ -298,7 +300,9 @@ const TEA_TYPES = [
   "Silver Green",
   "Purple Tea",
   "White Tea",
-  "Ceylon Premium - FF ",
+  "Ceylon Premium",
+  "Ceylon Premium - FF",
+  "Ceylon Premium - FF SP",
   "Turmeric",
   "FF EX SP",
   "Green Tea T/B",
@@ -1213,7 +1217,8 @@ export default function TeaCenterRecordEntry() {
         }).then(async (res) => {
           if (!res.ok) {
             if (res.status === 403) throw new Error("Access Denied");
-            throw new Error("Failed");
+            const errData = await res.json().catch(() => ({}));
+            throw new Error(errData.message || `Failed (${res.status})`);
           }
           return res.json();
         });
@@ -1237,7 +1242,7 @@ export default function TeaCenterRecordEntry() {
           { id: toastId },
         );
       } else {
-        toast.error("Error saving some records. Please check.", {
+        toast.error(error.message || "Error saving some records. Please check.", {
           id: toastId,
         });
       }
