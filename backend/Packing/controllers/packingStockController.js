@@ -107,14 +107,14 @@ const getBaseTeaGrade = (productName) => {
     const ff = ["ceylon premium - ff"];
     const op = ["op", "hibiscus"];
     const fbop = ["ceylon supreme"];
-    const purpletea = ["arabic tea"];
+    const purpletea = ["arabic tea", "christmas tea", "christmass tea"];
 
     const standaloneMap = {
         "opa": "OPA", "bop": "BOP", "bop pack": "BOP", "pink tea": "Pink Tea", "pink tea can": "Pink Tea", "pink tea pack": "Pink Tea",
         "op 1": "OP 1", "op1 pack": "OP 1", "ff ex sp": "FF EX SP", "ff ex sp pack": "FF EX SP", "ff ex sp box": "FF EX SP",
         "white tea": "White Tea", "white tea can": "White Tea", "purple tea": "Purple Tea", "purple tea can": "Purple Tea",
         "purple pack": "Purple Tea", "slim beauty": "Slim Beauty", "slim beauty can": "Slim Beauty", "vita glow": "Vita Glow",
-        "silver green": "Silver Green", "premium": "Premium", "ceylon premium": "FF", "black pepper": "Black Pepper",
+        "silver green": "Silver Green", "premium": "Premium", "ceylon premium": "FF SP", "ceylon premium - ff sp": "FF SP", "christmas tea": "Purple Tea", "christmass tea": "Purple Tea", "black pepper": "Black Pepper",
         "black pepar": "Black Pepper", "cinnamon stick": "Cinnamon Stick", "turmeric": "Turmeric", "silver tips": "Silver Tips",
         "golden tips": "Golden Tips", "flower": "Flower", "chakra": "Chakra", "green tea": "Green Tea",
         "pitigala tea bags": "Black Tea T/B", "green tea bag (25)": "Green Tea T/B", "ganpower": "Ganpower"
@@ -128,7 +128,7 @@ const getBaseTeaGrade = (productName) => {
     if (ff.includes(p)) return "FF";
     if (op.includes(p)) return "OP";
     if (fbop.includes(p)) return "FBOP";
-    if (purpletea.includes(p)) return "Purple Tea";
+    if (purpletea.includes(p) || p.includes("christmas")) return "Purple Tea";
     if (standaloneMap[p]) return standaloneMap[p];
 
     return productName; 

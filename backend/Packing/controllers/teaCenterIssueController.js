@@ -23,7 +23,7 @@ const getBaseTeaGrade = (productName) => {
         "op 1": "OP 1", "op1 pack": "OP 1", "ff ex sp": "FF EX SP", "ff ex sp pack": "FF EX SP", "ff ex sp box": "FF EX SP",
         "white tea": "White Tea", "white tea can": "White Tea", "purple tea": "Purple Tea", "purple tea can": "Purple Tea",
         "purple pack": "Purple Tea", "slim beauty": "Slim Beauty", "slim beauty can": "Slim Beauty", "vita glow": "Vita Glow",
-        "silver green": "Silver Green", "premium": "Premium", "ceylon premium": "FF", "black pepper": "Black Pepper",
+        "silver green": "Silver Green", "premium": "Premium", "ceylon premium": "FF SP", "ceylon premium - ff sp": "FF SP", "christmas tea": "Purple Tea", "christmass tea": "Purple Tea", "black pepper": "Black Pepper",
         "black pepar": "Black Pepper", "cinnamon stick": "Cinnamon Stick", "turmeric": "Turmeric", "silver tips": "Silver Tips",
         "golden tips": "Golden Tips", "flower": "Flower", "chakra": "Chakra", 
         "dust": "Dust", "dust 1": "Dust 1", "ganpower": "Ganpower"
@@ -33,6 +33,7 @@ const getBaseTeaGrade = (productName) => {
     if (p === "green tea bag (25)") return "Green Tea T/B";
     if (p.includes("labour")) return "BOPF";
     if (p.includes("awurudu special")) return "BOPF SP";
+    if (p.includes("christmas")) return "Purple Tea";
 
     if (bopf.includes(p)) return "BOPF";
     if (bopfSp.includes(p)) return "BOPF SP";

@@ -140,7 +140,7 @@ export const getBaseTeaGrade = (productName) => {
   const ff = ["ceylon premium - ff"];
   const op = ["op", "hibiscus"];
   const fbop = ["ceylon supreme"];
-  const purpletea = ["arabic tea"];
+  const purpletea = ["arabic tea", "christmas tea", "christmass tea"];
 
   const standaloneMap = {
     opa: "OPA",
@@ -164,7 +164,10 @@ export const getBaseTeaGrade = (productName) => {
     "vita glow": "Vita Glow",
     "silver green": "Silver Green",
     premium: "Premium",
-    "ceylon premium": "FF",
+    "ceylon premium": "FF SP",
+    "ceylon premium - ff sp": "FF SP",
+    "christmas tea": "Purple Tea",
+    "christmass tea": "Purple Tea",
     "black pepper": "Black Pepper",
     "black pepar": "Black Pepper",
     "cinnamon stick": "Cinnamon Stick",
@@ -185,7 +188,7 @@ export const getBaseTeaGrade = (productName) => {
   if (ff.includes(p)) return "FF";
   if (op.includes(p)) return "OP";
   if (fbop.includes(p)) return "FBOP";
-  if (purpletea.includes(p)) return "Purple Tea";
+  if (purpletea.includes(p) || p.includes("christmas")) return "Purple Tea";
   if (standaloneMap[p]) return standaloneMap[p];
 
   return productName;
@@ -353,6 +356,7 @@ const TEA_TYPES = [
   "Cardamom",
   "English Afternoon",
   "Ganpower",
+  "Christmas Tea",
 ];
 
 const PACKAGING_TYPES = [

@@ -125,6 +125,9 @@ export const getBaseTeaGrade = (productName) => {
   if (p === "pitigala tea bags") return "Black Tea T/B";
   if (p === "green tea bag (25)") return "Green Tea T/B";
   if (p === "pitigala tea 400g") return "BOPF SP";
+  if (p === "ceylon premium" || p === "ceylon premium - ff sp") return "FF SP";
+  if (p === "ceylon premium - ff") return "FF";
+  if (p.includes("christmas")) return "Purple Tea";
   
   return productName;
 };
