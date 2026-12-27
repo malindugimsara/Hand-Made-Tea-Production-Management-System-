@@ -12,7 +12,8 @@ export const getBaseTeaGrade = (productName) => {
     const bopfSp = ["english breakfast", "cinnamon tea - bopf sp", "ginger tea - bopf sp", "masala tea - bopf sp", "vanilla", "mint - bopf sp", "moringa - bopf sp", "curry leaves - bopf sp", "gotukola - bopf sp", "heen bovitiya - bopf sp", "black t/b", "english afternoon"];
     const greenTea = ["lemongrass - green tea", "g/t lemangrass", "mint - green tea", "soursop - green tea", "moringa - green tea", "curry leaves - green tea", "heen bovitiya - green tea", "gotukola - green tea", "jasmin - green tea", "green tea t/b"];
     const pekoe = ["pekoe", "rose tea"];
-    const ff = ["ceylon premium - ff"];
+    const ff = [];
+    const ffSp = ["ceylon premium", "ceylon premium - ff", "ceylon premium - ff sp"];
     const op = ["op", "hibiscus"];
     const fbop = ["ceylon supreme"];
 
@@ -32,6 +33,7 @@ export const getBaseTeaGrade = (productName) => {
     if (greenTea.includes(p)) return "Green Tea";
     if (pekoe.includes(p)) return "Pekoe";
     if (ff.includes(p)) return "FF";
+    if (ffSp.includes(p) || p.includes("ceylon premium")) return "FF SP";
     if (op.includes(p)) return "OP";
     if (fbop.includes(p)) return "FBOP";
     if (p.includes("christmas")) return "Purple Tea";

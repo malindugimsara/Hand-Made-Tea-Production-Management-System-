@@ -137,7 +137,8 @@ const getBaseCategory = (product) => {
   
   const pekoe = ["pekoe", "rose tea"];
   const pekoe1 = ["mix flower"];
-  const ff = ["ceylon premium - ff"];
+  const ff = [];
+  const ffSp = ["ceylon premium", "ceylon premium - ff", "ceylon premium - ff sp"];
   const op = ["op", "hibiscus"];
   const fbop = ["ceylon supreme"];
 
@@ -162,7 +163,7 @@ const getBaseCategory = (product) => {
     "slim beauty can": "Slim Beauty",
     "vita glow": "Vita Glow",
     "silver green": "Silver Green",
-    premium: "Premium",
+    "premium": "Premium",
     "ceylon premium": "FF SP",
     "ceylon premium - ff sp": "FF SP",
     "christmas tea": "Purple Tea",
@@ -179,6 +180,7 @@ const getBaseCategory = (product) => {
   if (pekoe.includes(p)) return "Pekoe";
   if (pekoe1.includes(p)) return "Pekoe 1";
   if (ff.includes(p)) return "FF";
+  if (ffSp.includes(p) || p.includes("ceylon premium")) return "FF SP";
   if (op.includes(p)) return "OP";
   if (fbop.includes(p)) return "FBOP";
   if (p.includes("christmas")) return "Purple Tea";
