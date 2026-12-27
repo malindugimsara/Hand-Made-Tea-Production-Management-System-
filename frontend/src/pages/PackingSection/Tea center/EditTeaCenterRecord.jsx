@@ -21,7 +21,7 @@ export const getBaseTeaGrade = (productName) => {
         "op 1": "OP 1", "op1 pack": "OP 1", "ff ex sp": "FF EX SP", "ff ex sp pack": "FF EX SP", "ff ex sp box": "FF EX SP",
         "white tea": "White Tea", "white tea can": "White Tea", "purple tea": "Purple Tea", "purple tea can": "Purple Tea",
         "purple pack": "Purple Tea", "slim beauty": "Slim Beauty", "slim beauty can": "Slim Beauty", "vita glow": "Vita Glow",
-        "silver green": "Silver Green", "premium": "Premium", "ceylon premium": "FF", "black pepper": "Black Pepper",
+        "silver green": "Silver Green", "premium": "Premium", "ceylon premium": "FF SP", "ceylon premium - ff sp": "FF SP", "christmas tea": "Purple Tea", "christmass tea": "Purple Tea", "black pepper": "Black Pepper",
         "black pepar": "Black Pepper", "cinnamon stick": "Cinnamon Stick", "turmeric": "Turmeric", "silver tips": "Silver Tips",
         "golden tips": "Golden Tips", "flower": "Flower", "chakra": "Chakra", "green tea": "Green Tea",
         "ganpower": "Ganpower"
@@ -34,6 +34,7 @@ export const getBaseTeaGrade = (productName) => {
     if (ff.includes(p)) return "FF";
     if (op.includes(p)) return "OP";
     if (fbop.includes(p)) return "FBOP";
+    if (p.includes("christmas")) return "Purple Tea";
     if (standaloneMap[p]) return standaloneMap[p];
 
     return productName; 
@@ -96,7 +97,7 @@ const TEA_TYPES = [
     "Lemongrass - BOPF", "Cinnamon Tea - BOPF", "Ginger Tea - BOPF", "Masala Tea - BOPF", "Pineapple Tea", "Mix Fruit", "Peach", "Strawberry", "Jasmin - BOPF", "Mango Tea", "Carmel", "Honey", "Earl Grey", "Lime", "Soursop - BOPF", "Cardamom", "Gift Pack",
     "English Breakfast", "Cinnamon Tea - BOPF SP", "Ginger Tea - BOPF SP", "Masala Tea - BOPF SP", "Vanilla", "Mint - BOPF SP", "Moringa - BOPF SP", "Curry Leaves - BOPF SP", "Gotukola - BOPF SP", "Heen Bovitiya - BOPF SP", "English Afternoon",
     "Lemongrass - Green Tea", "Mint - Green Tea", "Soursop - Green Tea", "Moringa - Green Tea", "Curry Leaves - Green Tea", "Heen Bovitiya - Green Tea", "Gotukola - Green Tea", "Jasmin - Green Tea",
-    "Silver Tips", "Golden Tips", "Flower", "Chakra",
+    "Silver Tips", "Golden Tips", "Flower", "Chakra", "Christmas Tea",
     "Pekoe", "Rose Tea", "Ceylon Premium - FF", "Ceylon Premium - FF SP", "OP", "Hibiscus", "Ceylon Supreme", "FBOP",
     "OPA", "BOP", "Pink Tea", "OP 1", "FF EX SP", "White Tea", "Purple Tea", "Slim Beauty", "Vita Glow", "Silver Green", "Green Tea T/B", "Black Pepper", "Cinnamon Stick", "Turmeric", "Ganpower"
 ];

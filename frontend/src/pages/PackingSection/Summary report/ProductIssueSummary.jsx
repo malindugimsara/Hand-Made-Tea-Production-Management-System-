@@ -163,7 +163,10 @@ const getBaseCategory = (product) => {
     "vita glow": "Vita Glow",
     "silver green": "Silver Green",
     premium: "Premium",
-    "ceylon premium": "FF",
+    "ceylon premium": "FF SP",
+    "ceylon premium - ff sp": "FF SP",
+    "christmas tea": "Purple Tea",
+    "christmass tea": "Purple Tea",
     "black pepper": "Black Pepper",
     "black pepar": "Black Pepper",
     "cinnamon stick": "Cinnamon Stick",
@@ -178,6 +181,7 @@ const getBaseCategory = (product) => {
   if (ff.includes(p)) return "FF";
   if (op.includes(p)) return "OP";
   if (fbop.includes(p)) return "FBOP";
+  if (p.includes("christmas")) return "Purple Tea";
   if (standaloneMap[p]) return standaloneMap[p];
 
   return product.trim();

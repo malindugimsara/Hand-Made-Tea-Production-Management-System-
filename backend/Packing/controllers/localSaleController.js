@@ -50,7 +50,10 @@ const getBaseTeaGrade = (productName) => {
     "vita glow": "Vita Glow",
     "silver green": "Silver Green",
     premium: "Premium",
-    "ceylon premium": "FF",
+    "ceylon premium": "FF SP",
+    "ceylon premium - ff sp": "FF SP",
+    "christmas tea": "Purple Tea",
+    "christmass tea": "Purple Tea",
     "black pepper": "Black Pepper",
     "black pepar": "Black Pepper",
     "cinnamon stick": "Cinnamon Stick",
@@ -68,6 +71,7 @@ const getBaseTeaGrade = (productName) => {
   if (p === "green tea bag (25)") return "Green Tea T/B";
   if (p.includes("labour")) return "BOPF";
   if (p.includes("awurudu special")) return "BOPF SP";
+  if (p.includes("christmas")) return "Purple Tea";
   if (p.includes("green tea")) return "Green Tea";
 
   if (bopf.includes(p)) return "BOPF";
