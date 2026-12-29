@@ -22,6 +22,7 @@ const TC5Report = lazy(() => import("./Manufacturer/TC5/TC5Report"));
 const GreenLeafMonthlyReport = lazy(() => import("./Manufacturer/SummaryReport/GreenLeafMonthlyReport"));
 const TC5ManualReport = lazy(() => import("./Manufacturer/TC5/TC5ManualReport"));
 const BestLeafCountChart = lazy(() => import("./Manufacturer/SummaryReport/BestLeafCountChart"));
+const GreenLeafMonthlyCommission = lazy(() => import("./Manufacturer/SummaryReport/GreenLeafMonthlyCommission"));
 
 export default function ManufacturerRouter() {
   return (
@@ -86,6 +87,8 @@ export default function ManufacturerRouter() {
         path="green-leaf-monthly-report"
         element={<GreenLeafMonthlyReport />}
       />
+
+      <Route path="commission-report" element={<GreenLeafMonthlyCommission />} />
     </Route>
   );
 }
