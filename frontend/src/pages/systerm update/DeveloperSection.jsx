@@ -40,8 +40,13 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import DefaultThemeSelector, {
+  clearAuthPreservingPrefs,
+  resolveInitialDarkMode,
+} from '@/components/DefaultThemeSelector';
 import { useChristmas } from '@/context/ChristmasContext';
 import {
   FairyLightsStrip,
@@ -107,12 +112,7 @@ export default function DeveloperSection() {
 
   const currentUsername = localStorage.getItem('username') || 'Developer';
 
-  const [isDark, setIsDark] = useState(() => {
-    const saved = localStorage.getItem('theme');
-    if (saved === 'dark') return true;
-    if (saved === 'light') return false;
-    return window.matchMedia?.('(prefers-color-scheme: dark)').matches || false;
-  });
+  const [isDark, setIsDark] = useState(() => resolveInitialDarkMode());
 
   useEffect(() => {
     const root = document.documentElement;
@@ -234,7 +234,7 @@ export default function DeveloperSection() {
   };
 
   const handleLogout = () => {
-    localStorage.clear();
+    clearAuthPreservingPrefs();
     navigate('/', { replace: true });
   };
 
@@ -352,24 +352,48 @@ export default function DeveloperSection() {
               {isDark ? <Sun size={17} className="text-amber-400" /> : <Moon size={17} />}
             </button>
 
-            {/* User Pill + Logout */}
-            <div className="hidden sm:flex items-center gap-2 pl-2 border-l border-gray-200 dark:border-zinc-700">
-              <div className="w-8 h-8 rounded-xl bg-[#8CC63F]/20 text-[#1B6A31] dark:text-green-400 font-black text-xs flex items-center justify-center">
-                {currentUsername.charAt(0).toUpperCase()}
-              </div>
-              <div className="hidden xl:block leading-tight">
-                <p className="text-xs font-bold text-gray-800 dark:text-gray-200">{currentUsername}</p>
-                <p className="text-[10px] font-bold uppercase tracking-wider text-gray-400">Developer</p>
-              </div>
-            </div>
+            {/* User Profile Dropdown (Default Theme + Logout) */}
+            <DropdownMenu>
+              <DropdownMenuTrigger className="flex items-center gap-2 pl-2 border-l border-gray-200 dark:border-zinc-700 focus:outline-none group cursor-pointer">
+                <div className="w-8 h-8 rounded-xl bg-[#8CC63F]/20 text-[#1B6A31] dark:text-green-400 font-black text-xs flex items-center justify-center border border-[#8CC63F]/30 group-hover:scale-105 transition-transform">
+                  {currentUsername.charAt(0).toUpperCase()}
+                </div>
+                <div className="hidden md:block text-left leading-tight">
+                  <p className="text-xs font-bold text-gray-800 dark:text-gray-200">{currentUsername}</p>
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-gray-400">Developer</p>
+                </div>
+                <ChevronDown size={14} className="text-gray-400 hidden md:block" />
+              </DropdownMenuTrigger>
 
-            <button
-              onClick={handleLogout}
-              className="flex items-center gap-1.5 px-3 py-2 bg-rose-50 dark:bg-rose-500/10 text-rose-600 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-500/20 rounded-xl transition-all font-bold text-xs border border-rose-100 dark:border-rose-500/20"
-            >
-              <LogOut size={15} />
-              <span className="hidden sm:inline">Logout</span>
-            </button>
+              <DropdownMenuContent
+                className="w-56 rounded-2xl bg-white/95 dark:bg-zinc-900/95 backdrop-blur-xl border border-gray-100 dark:border-zinc-800 shadow-xl p-2 mt-2 z-[70]"
+                align="end"
+              >
+                <DropdownMenuLabel className="p-0 font-normal">
+                  <div className="flex items-center gap-3 px-2 py-2.5 text-left text-sm">
+                    <div className="h-9 w-9 rounded-xl bg-[#8CC63F]/20 text-[#1B6A31] dark:text-green-400 font-black flex items-center justify-center">
+                      {currentUsername.charAt(0).toUpperCase()}
+                    </div>
+                    <div className="grid flex-1 text-left text-sm leading-tight">
+                      <span className="truncate font-bold text-gray-900 dark:text-gray-100">{currentUsername}</span>
+                      <span className="truncate text-[10px] font-bold tracking-wider uppercase text-gray-500 dark:text-gray-400 mt-0.5">
+                        Developer
+                      </span>
+                    </div>
+                  </div>
+                </DropdownMenuLabel>
+                <DropdownMenuSeparator className="bg-gray-100 dark:bg-zinc-800 my-1" />
+
+                <DefaultThemeSelector onThemeApplied={setIsDark} />
+
+                <DropdownMenuItem
+                  onClick={handleLogout}
+                  className="cursor-pointer text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/50 rounded-xl py-2.5 font-medium flex items-center mt-1"
+                >
+                  <LogOut className="mr-3 h-4 w-4" /> Log out
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
         </div>
       </div>

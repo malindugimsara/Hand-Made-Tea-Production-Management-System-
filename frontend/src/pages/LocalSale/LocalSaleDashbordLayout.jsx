@@ -74,6 +74,10 @@ import {
   SidebarChristmasAccent,
   SnowToggleButton,
 } from '@/components/christmas/ChristmasEffects';
+import DefaultThemeSelector, {
+  clearAuthPreservingPrefs,
+  resolveInitialDarkMode,
+} from '@/components/DefaultThemeSelector';
 
 // --- ROLE-BASED DATA CONFIGURATION ---
 const DATA = {
@@ -140,13 +144,9 @@ export default function LocalSaleDashboardLayout() {
   const [isDark, setIsDark] = React.useState(false);
 
   React.useEffect(() => {
-    const savedTheme = localStorage.getItem('theme');
-    const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
-    
-    if (savedTheme === 'dark' || (!savedTheme && prefersDark)) {
-      document.documentElement.classList.add('dark');
-      setIsDark(true);
-    }
+    const initialDark = resolveInitialDarkMode();
+    document.documentElement.classList.toggle('dark', initialDark);
+    setIsDark(initialDark);
   }, []);
 
   const toggleTheme = () => {
@@ -190,7 +190,7 @@ export default function LocalSaleDashboardLayout() {
   const currentModule = accessibleModules.find(mod => location.pathname.startsWith(mod.path)) || accessibleModules[0];
 
   const handleLogout = () => {
-    localStorage.clear(); // Clear everything on logout
+    clearAuthPreservingPrefs(); // Clear auth while keeping theme preferences
     navigate('/', { replace: true });
   };
 
@@ -599,6 +599,8 @@ export default function LocalSaleDashboardLayout() {
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator className="bg-gray-100 dark:bg-zinc-800 my-1" />
                 
+                <DefaultThemeSelector onThemeApplied={setIsDark} />
+
                 <DropdownMenuItem 
                   onClick={handleLogout}
                   className="cursor-pointer text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/50 hover:text-red-700 dark:hover:text-red-300 rounded-xl py-3 font-medium flex items-center mt-1 focus:bg-red-50 dark:focus:bg-red-900/20 focus:text-red-700 dark:focus:text-red-300"

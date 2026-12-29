@@ -314,11 +314,11 @@ const SystemUpdates = () => {
 
     const getTypeBadgeColor = (type) => {
         switch (type) {
-            case 'Bug Fix': return "bg-rose-100 text-rose-700 border-rose-200";
-            case 'New Feature': return "bg-emerald-100 text-emerald-700 border-emerald-200";
-            case 'System Optimization': return "bg-blue-100 text-blue-700 border-blue-200";
-            case 'Maintenance': return "bg-amber-100 text-amber-700 border-amber-200";
-            default: return "bg-gray-100 text-gray-700 border-gray-200";
+            case 'Bug Fix': return "bg-rose-100 dark:bg-rose-900/30 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800/50";
+            case 'New Feature': return "bg-emerald-100 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/50";
+            case 'System Optimization': return "bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800/50";
+            case 'Maintenance': return "bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800/50";
+            default: return "bg-gray-100 dark:bg-zinc-800 text-gray-700 dark:text-gray-300 border-gray-200 dark:border-zinc-700";
         }
     };
 

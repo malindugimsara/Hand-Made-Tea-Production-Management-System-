@@ -26,6 +26,7 @@ import {
   SantaHatBadge,
   SnowToggleButton,
 } from '@/components/christmas/ChristmasEffects';
+import { applyPreferredThemeOnLogin } from '@/components/DefaultThemeSelector';
 
 // ─────────────────────────────────────────────────────────────
 // SECTION ORDER & METADATA — Strict Green & Yellow Palette Only
@@ -229,6 +230,10 @@ export default function Login() {
   const [loggedInUser, setLoggedInUser] = useState({ name: '', role: '' });
 
   useEffect(() => {
+    document.documentElement.classList.remove('dark');
+  }, []);
+
+  useEffect(() => {
     if (location.state?.username) {
       setUsername(location.state.username);
     }
@@ -299,6 +304,7 @@ export default function Login() {
         localStorage.setItem('username', data.username);
         localStorage.setItem('allowedPaths', JSON.stringify(allowed));
         localStorage.setItem('allowedPages', JSON.stringify(data.allowedPages || []));
+        applyPreferredThemeOnLogin();
 
         const displayName = data.username || username.trim();
         setLoggedInUser({ name: displayName, role: userRole });

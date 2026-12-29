@@ -64,6 +64,10 @@ import {
   SidebarChristmasAccent,
   SnowToggleButton,
 } from '@/components/christmas/ChristmasEffects';
+import DefaultThemeSelector, {
+  clearAuthPreservingPrefs,
+  resolveInitialDarkMode,
+} from '@/components/DefaultThemeSelector';
 
 const ADMIN_NAV = [
   {
@@ -110,14 +114,9 @@ export default function AdminDashboardLayout() {
   const [isDark, setIsDark] = React.useState(false);
 
   React.useEffect(() => {
-    const savedTheme = localStorage.getItem('theme');
-    const prefersDark =
-      window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
-
-    if (savedTheme === 'dark' || (!savedTheme && prefersDark)) {
-      document.documentElement.classList.add('dark');
-      setIsDark(true);
-    }
+    const initialDark = resolveInitialDarkMode();
+    document.documentElement.classList.toggle('dark', initialDark);
+    setIsDark(initialDark);
   }, []);
 
   const toggleTheme = () => {
@@ -165,7 +164,7 @@ export default function AdminDashboardLayout() {
     accessibleModules[0];
 
   const handleLogout = () => {
-    localStorage.clear();
+    clearAuthPreservingPrefs();
     navigate('/', { replace: true });
   };
 
@@ -453,6 +452,8 @@ export default function AdminDashboardLayout() {
                     </div>
                   </DropdownMenuLabel>
                   <DropdownMenuSeparator className="bg-gray-100 dark:bg-zinc-800 my-1" />
+
+                  <DefaultThemeSelector onThemeApplied={setIsDark} />
 
                   <DropdownMenuItem
                     onClick={handleLogout}

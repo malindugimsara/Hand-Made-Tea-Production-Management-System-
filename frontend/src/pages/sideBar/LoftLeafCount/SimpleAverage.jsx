@@ -391,10 +391,10 @@ export default function SimpleAverage() {
           )}
 
           <div className="flex bg-gray-100 dark:bg-zinc-800 p-1 rounded-lg border border-gray-200 dark:border-zinc-700 shadow-sm">
-            <button onClick={() => setViewMode("simplified")} className={`flex items-center gap-2 px-4 py-2 text-sm font-bold rounded-md ${viewMode === "simplified" ? "bg-white text-blue-600 shadow" : "text-gray-500 hover:text-gray-700"}`}>
+            <button onClick={() => setViewMode("simplified")} className={`flex items-center gap-2 px-4 py-2 text-sm font-bold rounded-md transition-colors ${viewMode === "simplified" ? "bg-white dark:bg-zinc-900 text-[#1B6A31] dark:text-green-400 shadow" : "text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200"}`}>
               <LayoutList size={16} /> Simplified
             </button>
-            <button onClick={() => setViewMode("detailed")} className={`flex items-center gap-2 px-4 py-2 text-sm font-bold rounded-md ${viewMode === "detailed" ? "bg-white text-blue-600 shadow" : "text-gray-500 hover:text-gray-700"}`}>
+            <button onClick={() => setViewMode("detailed")} className={`flex items-center gap-2 px-4 py-2 text-sm font-bold rounded-md transition-colors ${viewMode === "detailed" ? "bg-white dark:bg-zinc-900 text-[#1B6A31] dark:text-green-400 shadow" : "text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200"}`}>
               <LayoutGrid size={16} /> Detailed
             </button>
           </div>

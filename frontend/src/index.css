@@ -3,6 +3,19 @@
 /* ADD THIS LINE FOR DARK MODE TOGGLE */
 @variant dark (&:is(.dark *));
 @layer base {
+  :root {
+    color-scheme: light;
+  }
+
+  .dark {
+    color-scheme: dark;
+  }
+
+  .dark select option {
+    background-color: #18181b;
+    color: #f4f4f5;
+  }
+
   /* This targets date, month, week, and time inputs when in dark mode */
   .dark input[type="date"]::-webkit-calendar-picker-indicator,
   .dark input[type="month"]::-webkit-calendar-picker-indicator,
