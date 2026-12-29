@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import toast from "react-hot-toast";
-import { RefreshCw, Calendar, Table as TableIcon, LayoutList, LayoutGrid, FileSpreadsheet, FileDown } from "lucide-react";
+import { RefreshCw, Calendar, Table as TableIcon, LayoutList, LayoutGrid, FileSpreadsheet, FileDown, Download, ChevronDown } from "lucide-react";
 import * as XLSX from "xlsx-js-style";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
@@ -18,7 +18,8 @@ export default function SimpleAverage() {
   const [records, setRecords] = useState([]);
   const [loading, setLoading] = useState(true);
   const [selectedMonth, setSelectedMonth] = useState(getCurrentMonth());
-  const [viewMode, setViewMode] = useState("simplified"); 
+  const [viewMode, setViewMode] = useState("simplified");
+  const [showDownloadMenu, setShowDownloadMenu] = useState(false);
 
   const routeOptions = [
     "c1 - MATHTHAKA",
@@ -35,6 +36,10 @@ export default function SimpleAverage() {
   useEffect(() => {
     fetchRecords();
   }, [selectedMonth]);
+
+  useEffect(() => {
+    setShowDownloadMenu(false);
+  }, [viewMode, selectedMonth]);
 
   const fetchRecords = async () => {
     setLoading(true);
@@ -63,23 +68,23 @@ export default function SimpleAverage() {
 
   const matrixData = {};
   routeOptions.forEach((r) => {
-    const routeKey = r.split(" - ")[0].toLowerCase(); 
+    const routeKey = r.split(" - ")[0].toLowerCase();
     matrixData[routeKey] = { fullName: r.toUpperCase() };
     daysArray.forEach((day) => {
-      matrixData[routeKey][day] = { 
-        bestPercentage: null, 
-        belowBestPercentage: null, 
-        poorPercentage: null 
+      matrixData[routeKey][day] = {
+        bestPercentage: null,
+        belowBestPercentage: null,
+        poorPercentage: null
       };
     });
   });
 
   records.forEach((r) => {
     // Skip records that don't have a date or factorySample data
-    if (!r.date || !r.factorySample || !r.factorySample.isEntered) return; 
+    if (!r.date || !r.factorySample || !r.factorySample.isEntered) return;
 
     const recordRouteKey = (r.route || "").split(" - ")[0].toLowerCase();
-    const day = parseInt(r.date.split("-")[2], 10); // Extract day from "YYYY-MM-DD"
+    const day = parseInt(r.date.split("-")[2], 10);
 
     if (matrixData[recordRouteKey] && matrixData[recordRouteKey][day]) {
       matrixData[recordRouteKey][day].bestPercentage = Number(r.factorySample.bestPct) || 0;
@@ -88,8 +93,13 @@ export default function SimpleAverage() {
     }
   });
 
-  // --- PDF EXPORT LOGIC (SIMPLIFIED ONLY) ---
-  const generateSimplifiedPDF = async () => {
+  // --- HIGHLIGHT CONDITION ---
+  const isLowBestValue = (dataKey, val) => dataKey === "bestPercentage" && val !== null && val > 0 && val < 30;
+
+  // --- PDF EXPORT LOGIC ---
+  const generatePDF = async (mode = "simplified") => {
+    setShowDownloadMenu(false);
+
     if (Object.keys(matrixData).length === 0) {
       toast.error("No data available to generate report!");
       return;
@@ -97,22 +107,24 @@ export default function SimpleAverage() {
 
     const toastId = toast.loading("Generating PDF Report...");
     try {
-      const doc = new jsPDF("p", "pt", "a4");
+      const isDetailed = mode === "detailed";
+      const doc = new jsPDF(isDetailed ? "l" : "p", "pt", isDetailed ? "a3" : "a4");
       const pageWidth = doc.internal.pageSize.getWidth();
       const pageHeight = doc.internal.pageSize.getHeight();
-      const THEME_COLOR = [29, 78, 216]; 
+      const margin = isDetailed ? 25 : 40;
+      const THEME_COLOR = [29, 78, 216];
 
       doc.setTextColor(THEME_COLOR[0], THEME_COLOR[1], THEME_COLOR[2]);
       doc.setFont("helvetica", "bold");
       doc.setFontSize(28);
-      doc.text("AG", 40, 50);
+      doc.text("AG", margin, 50);
       doc.setFontSize(8);
-      doc.text("ATHUKORALA GROUP", 40, 62);
+      doc.text("ATHUKORALA GROUP", margin, 62);
 
       doc.setFontSize(18);
       doc.setTextColor(THEME_COLOR[0], THEME_COLOR[1], THEME_COLOR[2]);
-      doc.text("Sheet 2: Simple Averages Summary", 160, 42);
-      
+      doc.text(`Sheet 2: Simple Averages ${isDetailed ? "Detailed Report" : "Summary"}`, 160, 42);
+
       doc.setFontSize(10);
       doc.setTextColor(100, 100, 100);
       doc.setFont("helvetica", "normal");
@@ -123,72 +135,150 @@ export default function SimpleAverage() {
       const dateString = dateObj.toISOString().split("T")[0];
 
       doc.setFontSize(9);
-      doc.text(`Generated: ${dateString} ${timeString}`, pageWidth - 40, 50, { align: 'right' });
+      doc.text(`Generated: ${dateString} ${timeString}`, pageWidth - margin, isDetailed ? 50 : 70, { align: 'right' });
 
       doc.setDrawColor(220, 220, 220);
       doc.setLineWidth(1);
-      doc.line(40, 75, pageWidth - 40, 75);
+      doc.line(margin, 80, pageWidth - margin, 80);
 
       let currentY = 100;
 
       const drawPdfTable = (title, dataKey, themeColorRgb) => {
-          doc.setFontSize(12);
-          doc.setTextColor(themeColorRgb[0], themeColorRgb[1], themeColorRgb[2]);
-          doc.setFont("helvetica", "bold");
-          doc.text(title, 40, currentY);
-          currentY += 15;
+        const estimatedHeight = 45 + (Object.keys(matrixData).length + 1) * (isDetailed ? 19 : 23);
 
-          const body = [];
-          Object.keys(matrixData).forEach((routeKey) => {
-              const data = matrixData[routeKey];
-              let rowSum = 0;
-              let activeDays = 0;
+        if (currentY + estimatedHeight > pageHeight - 75) {
+          doc.addPage();
+          currentY = 40;
+        }
 
-              daysArray.forEach((day) => {
-                  const val = data[day][dataKey];
-                  if (val !== null && val > 0) {
-                      rowSum += val;
-                      activeDays++;
-                  }
-              });
+        doc.setFontSize(12);
+        doc.setTextColor(themeColorRgb[0], themeColorRgb[1], themeColorRgb[2]);
+        doc.setFont("helvetica", "bold");
+        doc.text(title, margin, currentY);
+        currentY += 15;
 
-              const rowAverage = activeDays > 0 ? (rowSum / activeDays) : 0;
+        const body = [];
+        const highlightRows = [];
 
-              body.push([
-                  data.fullName,
-                  activeDays,
-                  rowSum > 0 ? rowSum.toFixed(2) : "-",
-                  activeDays > 0 ? `${rowAverage.toFixed(2)}%` : "-"
-              ]);
+        Object.keys(matrixData).forEach((routeKey) => {
+          const data = matrixData[routeKey];
+          let rowSum = 0;
+          let activeDays = 0;
+          const dailyValues = [];
+          const highlightCells = [];
+
+          daysArray.forEach((day) => {
+            const val = data[day][dataKey];
+
+            if (val !== null && val > 0) {
+              rowSum += val;
+              activeDays++;
+            }
+
+            dailyValues.push(val !== null && val > 0 ? Math.round(val) : "-");
+            highlightCells.push(isLowBestValue(dataKey, val));
           });
 
-          autoTable(doc, {
-              startY: currentY,
-              head: [['Route', 'Active Days', 'Sum of %', 'Simple Average %']],
-              body: body,
-              theme: 'grid',
-              headStyles: { fillColor: themeColorRgb, textColor: [255, 255, 255], fontStyle: 'bold', halign: 'center' },
-              columnStyles: { 0: { halign: 'left', fontStyle: 'bold' }, 1: { halign: 'center' }, 2: { halign: 'center' }, 3: { halign: 'center', fontStyle: 'bold' } },
-              styles: { fontSize: 10, cellPadding: 5 }
-          });
+          const rowAverage = activeDays > 0 ? (rowSum / activeDays) : 0;
 
-          currentY = doc.lastAutoTable.finalY + 30;
-          if(currentY > pageHeight - 100) { doc.addPage(); currentY = 40; }
+          body.push([
+            data.fullName,
+            ...(isDetailed ? dailyValues : []),
+            activeDays > 0 ? activeDays : "-",
+            rowSum > 0 ? rowSum.toFixed(2) : "-",
+            activeDays > 0 ? `${rowAverage.toFixed(2)}%` : "-"
+          ]);
+
+          highlightRows.push({
+            daily: highlightCells,
+            average: isLowBestValue(dataKey, rowAverage)
+          });
+        });
+
+        const headers = [
+          "Route",
+          ...(isDetailed ? daysArray.map(day => String(day)) : []),
+          "Active Days",
+          "Sum of %",
+          "Simple Average %"
+        ];
+
+        const averageColumn = headers.length - 1;
+        const columnStyles = {
+          0: { halign: 'left', fontStyle: 'bold', cellWidth: isDetailed ? 110 : 'auto' },
+          [averageColumn - 2]: { halign: 'center', cellWidth: isDetailed ? 48 : 'auto' },
+          [averageColumn - 1]: { halign: 'center', cellWidth: isDetailed ? 48 : 'auto' },
+          [averageColumn]: { halign: 'center', fontStyle: 'bold', cellWidth: isDetailed ? 65 : 'auto' }
+        };
+
+        if (isDetailed) {
+          const dailyWidth = (pageWidth - margin * 2 - 110 - 48 - 48 - 65) / daysArray.length;
+          daysArray.forEach((day, index) => {
+            columnStyles[index + 1] = { cellWidth: dailyWidth, halign: 'center' };
+          });
+        }
+
+        autoTable(doc, {
+          startY: currentY,
+          head: [headers],
+          body: body,
+          theme: 'grid',
+          margin: { left: margin, right: margin, bottom: 70 },
+          headStyles: { fillColor: themeColorRgb, textColor: [255, 255, 255], fontStyle: 'bold', halign: 'center' },
+          columnStyles: columnStyles,
+          styles: { fontSize: isDetailed ? 7 : 10, cellPadding: isDetailed ? 3 : 5, halign: 'center', valign: 'middle' },
+
+          didParseCell: (cellData) => {
+            if (cellData.section !== "body" || dataKey !== "bestPercentage") return;
+
+            const rowHighlights = highlightRows[cellData.row.index];
+            const colIndex = cellData.column.index;
+
+            if (isDetailed && colIndex >= 1 && colIndex <= daysArray.length && rowHighlights?.daily[colIndex - 1]) {
+              cellData.cell.styles.fillColor = [254, 202, 202];
+              cellData.cell.styles.textColor = [185, 28, 28];
+              cellData.cell.styles.fontStyle = "bold";
+            }
+
+            if (colIndex === averageColumn && rowHighlights?.average) {
+              cellData.cell.styles.fillColor = [220, 38, 38];
+              cellData.cell.styles.textColor = [255, 255, 255];
+              cellData.cell.styles.fontStyle = "bold";
+            }
+          }
+        });
+
+        currentY = doc.lastAutoTable.finalY + 30;
       };
 
-      drawPdfTable("1. BEST TEA AVERAGE %", "bestPercentage", [27, 106, 49]); 
-      drawPdfTable("2. BELOW BEST TEA AVERAGE %", "belowBestPercentage", [217, 119, 6]); 
-      drawPdfTable("3. POOR TEA AVERAGE %", "poorPercentage", [220, 38, 38]); 
+      drawPdfTable("1. BEST TEA AVERAGE %", "bestPercentage", [27, 106, 49]);
+      drawPdfTable("2. BELOW BEST TEA AVERAGE %", "belowBestPercentage", [217, 119, 6]);
+      drawPdfTable("3. POOR TEA AVERAGE %", "poorPercentage", [220, 38, 38]);
 
-      const footerY = pageHeight - 50;
-      doc.setFontSize(10);
-      doc.setTextColor(100, 100, 100);
-      doc.text("Generated By:", 40, footerY);
-      doc.setFont("helvetica", "bold");
-      doc.setTextColor(0, 0, 0);
-      doc.text(`${currentUsername} (${userRole})`, 40, footerY + 15);
-      
-      doc.save(`Sheet2_Simple_Averages_${selectedMonth}.pdf`);
+      const totalPages = doc.internal.getNumberOfPages();
+
+      for (let page = 1; page <= totalPages; page++) {
+        doc.setPage(page);
+        const footerY = pageHeight - 45;
+
+        doc.setDrawColor(220, 220, 220);
+        doc.line(margin, footerY - 10, pageWidth - margin, footerY - 10);
+
+        doc.setFontSize(9);
+        doc.setTextColor(100, 100, 100);
+        doc.setFont("helvetica", "normal");
+        doc.text("Generated By:", margin, footerY);
+
+        doc.setFont("helvetica", "bold");
+        doc.setTextColor(0, 0, 0);
+        doc.text(`${currentUsername} (${userRole})`, margin, footerY + 15);
+
+        doc.setFont("helvetica", "normal");
+        doc.setTextColor(100, 100, 100);
+        doc.text(`Page ${page} of ${totalPages}`, pageWidth - margin, footerY + 15, { align: "right" });
+      }
+
+      doc.save(`Sheet2_Simple_Averages_${isDetailed ? "Detailed_" : ""}${selectedMonth}.pdf`);
       toast.success("PDF downloaded successfully!", { id: toastId });
     } catch (error) {
       console.error(error);
@@ -198,6 +288,8 @@ export default function SimpleAverage() {
 
   // --- EXCEL EXPORT LOGIC ---
   const exportToExcel = () => {
+    setShowDownloadMenu(false);
+
     if (Object.keys(matrixData).length === 0) { toast.error("No data to export!"); return; }
 
     const toastId = toast.loading("Generating Excel file with Formulas...");
@@ -205,91 +297,97 @@ export default function SimpleAverage() {
       const wb = XLSX.utils.book_new();
 
       const createSheetData = (dataKey, sheetTitle, themeColor) => {
-        const aoa = []; 
+        const aoa = [];
         const titleStyle = { font: { bold: true, sz: 16, color: { rgb: themeColor } } };
-        const headerStyle = { font: { bold: true, color: { rgb: "FFFFFF" } }, fill: { fgColor: { rgb: themeColor } }, alignment: { horizontal: "center", vertical: "center" }, border: { top: {style: "thin"}, bottom: {style: "thin"}, left: {style: "thin"}, right: {style: "thin"} } };
-        const cellStyle = { alignment: { horizontal: "center", vertical: "center" }, border: { bottom: {style: "thin", color:{rgb:"E5E7EB"}}, right: {style: "thin", color:{rgb:"E5E7EB"}}, left: {style: "thin", color:{rgb:"E5E7EB"}} } };
+        const headerStyle = { font: { bold: true, color: { rgb: "FFFFFF" } }, fill: { fgColor: { rgb: themeColor } }, alignment: { horizontal: "center", vertical: "center" }, border: { top: { style: "thin" }, bottom: { style: "thin" }, left: { style: "thin" }, right: { style: "thin" } } };
+        const cellStyle = { alignment: { horizontal: "center", vertical: "center" }, border: { bottom: { style: "thin", color: { rgb: "E5E7EB" } }, right: { style: "thin", color: { rgb: "E5E7EB" } }, left: { style: "thin", color: { rgb: "E5E7EB" } } } };
         const boldCell = { ...cellStyle, font: { bold: true } };
         const summaryCell = { ...cellStyle, font: { bold: true }, fill: { fgColor: { rgb: "F3F4F6" } } };
 
+        const lowValueStyle = { ...cellStyle, font: { bold: true, color: { rgb: "B91C1C" } }, fill: { patternType: "solid", fgColor: { rgb: "FECACA" } } };
+
         aoa.push([{ v: sheetTitle, s: titleStyle }]);
         aoa.push([{ v: "Data calculated using Factory Samples Only", s: { font: { italic: true, color: { rgb: "6B7280" } } } }]);
-        aoa.push([]); 
+        aoa.push([]);
 
         const header = [{ v: "Route", s: headerStyle }];
         daysArray.forEach(d => { header.push({ v: `Date ${d}`, s: headerStyle }); });
         header.push({ v: "Active Days", s: headerStyle }, { v: "Row Sum %", s: headerStyle }, { v: "Simple Avg %", s: headerStyle });
         aoa.push(header);
 
-        // Utility to convert number to Excel Column Letter (0 = A, 1 = B, ..., 26 = AA)
+        // Utility to convert number to Excel Column Letter
         const numToCol = (n) => {
-            let ordA = 'A'.charCodeAt(0);
-            let ordZ = 'Z'.charCodeAt(0);
-            let len = ordZ - ordA + 1;
-            let s = "";
-            while(n >= 0) {
-                s = String.fromCharCode(n % len + ordA) + s;
-                n = Math.floor(n / len) - 1;
-            }
-            return s;
+          let ordA = 'A'.charCodeAt(0);
+          let ordZ = 'Z'.charCodeAt(0);
+          let len = ordZ - ordA + 1;
+          let s = "";
+          while (n >= 0) {
+            s = String.fromCharCode(n % len + ordA) + s;
+            n = Math.floor(n / len) - 1;
+          }
+          return s;
         };
 
-        // Data Rows start at Excel row index 5 (because array push starts at 0, and we pushed 4 rows)
-        let currentRow = 5; 
+        let currentRow = 5;
 
         Object.keys(matrixData).forEach(routeKey => {
           const data = matrixData[routeKey];
           const row = [{ v: data.fullName, s: boldCell }];
-          
-          // To track which cells have actual values (for COUNT and SUM formulas)
-          const dataCells = [];
 
-          daysArray.forEach((day, index) => {
+          let rowSum = 0;
+          let activeDays = 0;
+
+          daysArray.forEach((day) => {
             const val = data[day][dataKey];
-            const colLetter = numToCol(index + 1); // +1 because index 0 is "Route"
 
-            if (val !== null && val > 0) { 
-                dataCells.push(`${colLetter}${currentRow}`);
+            if (val !== null && val > 0) {
+              rowSum += val;
+              activeDays++;
             }
 
-            // Write numbers (t:'n') to allow Excel calculations, otherwise blank
             row.push(
-               val !== null && val > 0 
-               ? { v: Number(Math.round(val)), t: 'n', s: cellStyle } 
-               : { v: "", s: cellStyle }
+              val !== null && val > 0
+                ? { v: val, t: 'n', s: { ...(isLowBestValue(dataKey, val) ? lowValueStyle : cellStyle), numFmt: "0" } }
+                : { v: "", s: cellStyle }
             );
           });
 
-          // 💡 Formulas for Summaries
+          const rowAverage = activeDays > 0 ? rowSum / activeDays : 0;
+          const isLowAverage = isLowBestValue(dataKey, rowAverage);
+
+          // Formulas for Summaries
           const firstDataCol = numToCol(1);
           const lastDataCol = numToCol(daysArray.length);
           const dataRange = `${firstDataCol}${currentRow}:${lastDataCol}${currentRow}`;
-          
-          const sumColLetter = numToCol(daysArray.length + 2); // Column for "Row Sum %"
-          const activeDaysColLetter = numToCol(daysArray.length + 1); // Column for "Active Days"
+
+          const sumColLetter = numToCol(daysArray.length + 2);
+          const activeDaysColLetter = numToCol(daysArray.length + 1);
 
           row.push(
-            // Formula for Active Days: Count how many cells have numbers > 0
-            { f: `COUNTIF(${dataRange}, ">0")`, s: summaryCell },
-            
-            // Formula for Row Sum %: Sum of the range
-            { f: `SUM(${dataRange})`, s: summaryCell },
-            
-            // Formula for Simple Avg %: (Row Sum / Active Days)
-            { f: `IF(${activeDaysColLetter}${currentRow}>0, (${sumColLetter}${currentRow}/${activeDaysColLetter}${currentRow})/100, 0)`, 
-              s: { ...summaryCell, numFmt: "0.00%", font: { bold: true, color: { rgb: "FFFFFF" } }, fill: { fgColor: { rgb: themeColor } } } 
+            // Formula for Active Days
+            { f: `COUNTIF(${dataRange}, ">0")`, v: activeDays, t: "n", s: summaryCell },
+
+            // Formula for Row Sum %
+            { f: `SUM(${dataRange})`, v: rowSum, t: "n", s: { ...summaryCell, numFmt: "0.00" } },
+
+            // Formula for Simple Avg %
+            {
+              f: `IF(${activeDaysColLetter}${currentRow}>0, (${sumColLetter}${currentRow}/${activeDaysColLetter}${currentRow})/100, 0)`,
+              v: rowAverage / 100,
+              t: "n",
+              s: { ...summaryCell, numFmt: "0.00%", font: { bold: true, color: { rgb: "FFFFFF" } }, fill: { patternType: "solid", fgColor: { rgb: isLowAverage ? "DC2626" : themeColor } } }
             }
           );
-          
+
           aoa.push(row);
           currentRow++;
         });
 
         const ws = XLSX.utils.aoa_to_sheet(aoa);
-        
-        const colWidths = [{ wch: 18 }]; 
-        daysArray.forEach(() => colWidths.push({ wch: 7 })); 
-        colWidths.push({ wch: 12 }, { wch: 12 }, { wch: 14 }); 
+
+        const colWidths = [{ wch: 18 }];
+        daysArray.forEach(() => colWidths.push({ wch: 7 }));
+        colWidths.push({ wch: 12 }, { wch: 12 }, { wch: 14 });
         ws['!cols'] = colWidths;
 
         return ws;
@@ -311,7 +409,7 @@ export default function SimpleAverage() {
     return (
       <div className="mb-10 bg-white dark:bg-zinc-900 rounded-xl shadow-sm border border-gray-200 dark:border-zinc-800 w-full overflow-hidden">
         <div className={`px-4 py-3 border-b ${theme.headerBorder} ${theme.headerBg}`}>
-            <h3 className={`font-black text-lg ${theme.titleText}`}>{title}</h3>
+          <h3 className={`font-black text-lg ${theme.titleText}`}>{title}</h3>
         </div>
 
         <div className="overflow-x-auto custom-scrollbar w-full max-h-[60vh]">
@@ -349,6 +447,7 @@ export default function SimpleAverage() {
                 });
 
                 const rowAverage = activeDaysCount > 0 ? (rowSum / activeDaysCount) : 0;
+                const isLowAverage = isLowBestValue(dataKey, rowAverage);
 
                 return (
                   <tr key={routeKey} className={`hover:${theme.hoverBg} dark:hover:bg-zinc-900/50 transition-colors group`}>
@@ -358,8 +457,10 @@ export default function SimpleAverage() {
 
                     {viewMode === "detailed" && daysArray.map((day) => {
                       const val = data[day][dataKey];
+                      const isLowBest = isLowBestValue(dataKey, val);
+
                       return (
-                        <td key={`${routeKey}-${day}`} className="border-b border-r border-gray-100 dark:border-zinc-800 px-2 py-3 text-gray-700 dark:text-gray-300 font-medium">
+                        <td key={`${routeKey}-${day}`} className={`border-b border-r border-gray-100 dark:border-zinc-800 px-2 py-3 ${isLowBest ? "bg-red-200 text-red-700 font-bold dark:bg-red-900/60 dark:text-red-300" : "text-gray-700 dark:text-gray-300 font-medium"}`}>
                           {val !== null && val > 0 ? Math.round(val) : "-"}
                         </td>
                       );
@@ -371,7 +472,7 @@ export default function SimpleAverage() {
                     <td className={`border-b border-l px-4 py-3 font-bold text-gray-800 dark:text-gray-200 ${theme.subSummaryBg} ${theme.subSummaryBorder} ${viewMode === "detailed" ? "sticky right-[100px] z-10" : ""}`}>
                       {rowSum > 0 ? rowSum.toFixed(2) : "-"}
                     </td>
-                    <td className={`border-b border-l px-4 py-3 font-black text-white ${viewMode === "detailed" ? "text-sm" : "text-lg"} ${theme.finalAvgBg} ${theme.finalAvgBorder} ${viewMode === "detailed" ? "sticky right-0 z-10 shadow-[-2px_0_5px_-2px_rgba(0,0,0,0.1)]" : ""}`}>
+                    <td className={`border-b border-l px-4 py-3 font-black text-white ${viewMode === "detailed" ? "text-sm" : "text-lg"} ${isLowAverage ? "bg-red-600 dark:bg-red-700 border-red-800" : `${theme.finalAvgBg} ${theme.finalAvgBorder}`} ${viewMode === "detailed" ? "sticky right-0 z-10 shadow-[-2px_0_5px_-2px_rgba(0,0,0,0.1)]" : ""}`}>
                       {activeDaysCount > 0 ? `${rowAverage.toFixed(2)}%` : "-"}
                     </td>
                   </tr>
@@ -388,8 +489,8 @@ export default function SimpleAverage() {
     <div className="p-4 sm:p-8 max-w-[95vw] mx-auto font-sans relative min-h-screen">
       {/* --- HEADER --- */}
       <div className="mb-5 md:mb-8 flex flex-col gap-4 sm:gap-5 bg-white dark:bg-zinc-900 p-4 sm:p-5 rounded-2xl shadow-sm border border-gray-200 dark:border-zinc-800">
-        
-        {/* 💡 Title Part (Top) */}
+
+        {/* Title Part (Top) */}
         <div className="w-full text-center sm:text-left border-b border-gray-100 dark:border-zinc-800 pb-3 sm:pb-4">
           <h2 className="text-xl sm:text-2xl font-bold text-blue-700 dark:text-blue-500 flex items-center justify-center sm:justify-start gap-2">
             <TableIcon size={24} /> Sheet 2: Simple Averages
@@ -399,60 +500,92 @@ export default function SimpleAverage() {
           </p>
         </div>
 
-        {/* 💡 Controls Part (Below Title) */}
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full">
-          
+        {/* Controls Part (Below Title) */}
+        <div className="relative flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full">
+
           {/* VIEW MODE TOGGLE BUTTONS */}
           <div className="flex bg-gray-100 dark:bg-zinc-800/80 p-1 rounded-lg border border-gray-200 dark:border-zinc-700 shadow-sm w-full sm:w-auto sm:mr-auto">
-            <button 
-              onClick={() => setViewMode("simplified")} 
+            <button
+              onClick={() => setViewMode("simplified")}
               className={`flex-1 sm:flex-none flex items-center justify-center gap-2 px-4 py-2 text-sm font-bold rounded-md transition-colors ${viewMode === "simplified" ? "bg-white dark:bg-zinc-700 text-blue-600 dark:text-blue-400 shadow" : "text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200"}`}
             >
               <LayoutList size={16} /> Simplified
             </button>
-            <button 
-              onClick={() => setViewMode("detailed")} 
+            <button
+              onClick={() => setViewMode("detailed")}
               className={`flex-1 sm:flex-none flex items-center justify-center gap-2 px-4 py-2 text-sm font-bold rounded-md transition-colors ${viewMode === "detailed" ? "bg-white dark:bg-zinc-700 text-blue-600 dark:text-blue-400 shadow" : "text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200"}`}
             >
               <LayoutGrid size={16} /> Detailed
             </button>
           </div>
-          
+
           {/* MONTH PICKER */}
           <div className="relative flex-1 sm:flex-none w-full sm:w-auto">
             <Calendar size={18} className="absolute left-3 top-3 text-blue-600 dark:text-blue-500" />
-            <input 
-              type="month" 
-              value={selectedMonth} 
-              onChange={(e) => setSelectedMonth(e.target.value)} 
+            <input
+              type="month"
+              value={selectedMonth}
+              onChange={(e) => setSelectedMonth(e.target.value)}
               className="w-full pl-10 pr-4 py-2.5 border border-blue-200 dark:border-zinc-700 rounded-lg text-sm font-bold focus:ring-2 focus:ring-blue-500/50 outline-none bg-blue-50/30 dark:bg-zinc-800 text-blue-800 dark:text-blue-400 cursor-pointer transition-all shadow-inner"
             />
           </div>
 
           <div className="flex gap-2 sm:gap-3 w-full sm:w-auto h-10 sm:h-auto">
-            {/* CONDITIONAL DOWNLOAD/EXPORT BUTTON */}
+
+            {/* CONDITIONAL DOWNLOAD BUTTON */}
             {viewMode === "simplified" ? (
-              <button 
-                onClick={generateSimplifiedPDF} 
-                disabled={loading} 
+              <button
+                onClick={() => generatePDF("simplified")}
+                disabled={loading}
                 className="p-2.5 px-3 sm:px-4 flex-1 sm:flex-none justify-center bg-green-600 hover:bg-green-700 dark:bg-green-600 dark:hover:bg-green-500 text-white rounded-lg transition-colors font-bold text-sm disabled:opacity-50 flex items-center gap-2 shadow-sm"
               >
-                <FileDown size={18} /> <span className="font-bold text-xs sm:text-sm hidden sm:inline">Download PDF</span>
+                <FileDown size={18} /> <span className="font-bold text-xs sm:text-sm">Download PDF</span>
               </button>
             ) : (
-              <button 
-                onClick={exportToExcel} 
-                disabled={loading} 
-                className="p-2.5 px-3 sm:px-4 flex-1 sm:flex-none justify-center bg-blue-600 hover:bg-blue-700 dark:bg-blue-600 dark:hover:bg-blue-500 text-white rounded-lg transition-colors font-bold text-sm disabled:opacity-50 flex items-center gap-2 shadow-sm"
-              >
-                <FileSpreadsheet size={18} /> <span className="font-bold text-xs sm:text-sm hidden sm:inline">Export Excel</span>
-              </button>
+              <div className="relative flex-1 sm:flex-none">
+                <button
+                  onClick={() => setShowDownloadMenu(!showDownloadMenu)}
+                  disabled={loading}
+                  aria-expanded={showDownloadMenu}
+                  className="w-full p-2.5 px-3 sm:px-4 justify-center bg-blue-600 hover:bg-blue-700 dark:bg-blue-600 dark:hover:bg-blue-500 text-white rounded-lg transition-colors font-bold text-sm disabled:opacity-50 flex items-center gap-2 shadow-sm"
+                >
+                  <Download size={18} />
+                  <span className="font-bold text-xs sm:text-sm">Download</span>
+                  <ChevronDown size={16} className={`transition-transform ${showDownloadMenu ? "rotate-180" : ""}`} />
+                </button>
+
+                {showDownloadMenu && (
+                  <>
+                    <div className="fixed inset-0 z-40" onClick={() => setShowDownloadMenu(false)} />
+
+                    <div className="absolute right-0 top-full mt-2 w-52 bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-700 rounded-xl shadow-xl z-50 overflow-hidden">
+                      <button
+                        onClick={() => generatePDF("detailed")}
+                        className="w-full flex items-center gap-3 px-4 py-3 text-sm font-bold text-gray-700 dark:text-gray-200 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors text-left"
+                      >
+                        <FileDown size={19} className="text-red-600 dark:text-red-400" />
+                        Download PDF
+                      </button>
+
+                      <div className="border-t border-gray-100 dark:border-zinc-800" />
+
+                      <button
+                        onClick={exportToExcel}
+                        className="w-full flex items-center gap-3 px-4 py-3 text-sm font-bold text-gray-700 dark:text-gray-200 hover:bg-green-50 dark:hover:bg-green-950/30 transition-colors text-left"
+                      >
+                        <FileSpreadsheet size={19} className="text-green-600 dark:text-green-400" />
+                        Download Excel
+                      </button>
+                    </div>
+                  </>
+                )}
+              </div>
             )}
 
             {/* REFRESH BUTTON */}
-            <button 
-              onClick={fetchRecords} 
-              disabled={loading} 
+            <button
+              onClick={fetchRecords}
+              disabled={loading}
               className={`p-2.5 flex-1 sm:flex-none flex justify-center bg-gray-100 hover:bg-gray-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-gray-600 dark:text-gray-300 rounded-lg transition-colors shadow-sm ${loading ? "opacity-70 cursor-not-allowed" : ""}`}
               title="Refresh Data"
             >
