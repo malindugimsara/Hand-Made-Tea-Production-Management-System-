@@ -155,6 +155,7 @@ const DATA = {
             { title: 'G/L Quality Report', url: '/manufacturer/green-leaf-monthly-report', adminOnly: true, nonViewer: true },
             { title: 'TC5 Report', url: '/manufacturer/tc5report'},
             { title: 'TC5 Manual Report', url: '/manufacturer/tc5manualreport'},
+            { title : 'Commission Report', url: '/manufacturer/commission-report'}, 
           ],
         },
       ],
