@@ -143,8 +143,8 @@ const getBaseCategory = (product) => {
   const fbop = ["ceylon supreme"];
 
   const standaloneMap = {
-    opa: "OPA",
-    bop: "BOP",
+    "opa": "OPA",
+    "bop": "BOP",
     "bop pack": "BOP",
     "pink tea": "Pink Tea",
     "pink tea can": "Pink Tea",
@@ -171,7 +171,7 @@ const getBaseCategory = (product) => {
     "black pepper": "Black Pepper",
     "black pepar": "Black Pepper",
     "cinnamon stick": "Cinnamon Stick",
-    turmeric: "Turmeric",
+    "turmeric": "Turmeric",
   };
 
   if (bopf.includes(p)) return "BOPF";
