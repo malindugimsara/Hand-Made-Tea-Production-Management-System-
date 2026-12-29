@@ -12,6 +12,11 @@ const systemSettingSchema = new mongoose.Schema(
       type: Boolean,
       default: false,
     },
+    seasonalTheme: {
+      type: String,
+      enum: ['normal', 'christmas', 'new_year_2027'],
+      default: 'normal',
+    },
     updatedBy: {
       type: String,
       default: 'System',

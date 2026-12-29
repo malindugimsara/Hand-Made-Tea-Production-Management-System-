@@ -125,7 +125,7 @@ export default function LocalSaleDashboardLayout() {
   const navigate = useNavigate();
   const location = useLocation();
   const isMobile = useIsMobile();
-  const { christmasMode } = useChristmas();
+  const { isSeasonalActive } = useChristmas();
 
   // --- SEARCH BAR STATE ---
   const [searchQuery, setSearchQuery] = React.useState('');
@@ -322,13 +322,13 @@ export default function LocalSaleDashboardLayout() {
         className="border-none bg-[#F4F7F5] dark:bg-zinc-950 transition-[width] duration-300 ease-in-out z-50"
       >
         <FairyLightsStrip count={8} className="pt-0.5" />
-        <SidebarHeader className={christmasMode ? 'pt-2 pb-2 px-4' : 'pt-6 pb-2 px-4'}>
+        <SidebarHeader className={isSeasonalActive ? 'pt-2 pb-2 px-4' : 'pt-6 pb-2 px-4'}>
           <SidebarMenu>
             <SidebarMenuItem>
               <SidebarMenuButton
                 size="lg"
                 className={`relative hover:bg-white/50 dark:hover:bg-zinc-900 cursor-default rounded-2xl transition-all duration-300 !overflow-visible ${
-                  christmasMode ? 'bg-white/85 dark:bg-zinc-900/85 border border-[#EAB308]/60 xmas-gold-sparkle' : ''
+                  isSeasonalActive ? 'bg-white/85 dark:bg-zinc-900/85 border border-[#EAB308]/60 xmas-gold-sparkle' : ''
                 }`}
               >
                 <SidebarChristmasAccent />

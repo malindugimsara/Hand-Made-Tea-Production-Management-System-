@@ -211,7 +211,7 @@ function GreenYellowWaves() {
 export default function Login() {
   const location = useLocation();
   const navigate = useNavigate();
-  const { christmasMode } = useChristmas();
+  const { christmasMode, newYearMode, isSeasonalActive } = useChristmas();
 
   const savedUsername = localStorage.getItem('rememberedUsername') || '';
   const [username, setUsername] = useState(location.state?.username || savedUsername);
@@ -315,6 +315,18 @@ export default function Login() {
               boxShadow: '0 12px 28px -8px rgba(20, 83, 45, 0.45)',
             },
           });
+        } else if (newYearMode) {
+          toast(`🎉 Happy New Year 2027, ${displayName}!`, {
+            id: 'ny2027-welcome',
+            duration: 4500,
+            style: {
+              background: 'linear-gradient(90deg, #14532D 0%, #1B6A31 100%)',
+              color: '#FEF08A',
+              fontWeight: 700,
+              border: '1px solid rgba(250, 204, 21, 0.85)',
+              boxShadow: '0 12px 28px -8px rgba(20, 83, 45, 0.48)',
+            },
+          });
         }
 
         // 3. Navigate appropriately
@@ -409,7 +421,7 @@ export default function Login() {
         <div className="flex items-center gap-4 sm:gap-5">
           <div
             className={`relative w-16 h-16 sm:w-20 sm:h-20 rounded-2xl sm:rounded-3xl bg-white/95 border shadow-[0_8px_24px_-6px_rgba(27,106,49,0.22)] flex items-center justify-center p-2 shrink-0 ${
-              christmasMode ? 'border-[#EAB308]/70 xmas-gold-sparkle' : 'border-[#DCFCE7]'
+              isSeasonalActive ? 'border-[#EAB308]/70 xmas-gold-sparkle' : 'border-[#DCFCE7]'
             }`}
           >
             <SantaHatBadge className="-top-3.5 -left-3.5 w-9 h-9 sm:w-10 sm:h-10" />
@@ -438,7 +450,11 @@ export default function Login() {
           <div className="hidden xl:flex items-center gap-2 bg-[#FEFCE8]/90 border border-[#FEF08A] rounded-full px-4 py-1.5 shadow-sm">
             <Leaf className="w-4 h-4 text-[#1B6A31]" />
             <span className="text-xs font-bold text-[#14532D]">
-              {christmasMode ? '🎄 Season’s Greetings • Tea Portal' : 'Modern Tea Operations Portal'}
+              {christmasMode
+                ? '🎄 Season’s Greetings • Tea Portal'
+                : newYearMode
+                ? '✨ Happy New Year 2027 • Tea Portal'
+                : 'Modern Tea Operations Portal'}
             </span>
           </div>
         </div>
