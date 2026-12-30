@@ -34,6 +34,7 @@ import {
   Settings,
   DatabaseBackup,
   CalendarClock,
+  CalendarRange,
 } from 'lucide-react';
 import {
   DropdownMenu,
@@ -63,6 +64,7 @@ import SystemInvoice from './SystemInvoice';
 import MissingRecords from './MissingRecords';
 import SystemBackup from './SystemBackup';
 import ActivityLogs from './ActivityLogs';
+import LoftLeafDateFix from './LoftLeafDateFix';
 
 const SECTION_LINKS = [
   { id: 'handmade', name: 'H/T Factory Section', path: '/dashboard', icon: Leaf },
@@ -249,6 +251,7 @@ export default function DeveloperSection() {
     { id: 'updates', label: 'System Updates', icon: Wrench },
     { id: 'invoice', label: 'Generate Invoice', icon: Receipt },
     { id: 'audit', label: 'Data Audit (Missing)', icon: FileWarning },
+    { id: 'date-fix', label: 'Loft Leaf Date Fix', icon: CalendarRange },
     { id: 'activity', label: 'Activity Logs', icon: Activity },
     { id: 'backup', label: 'System Backup', icon: Server },
   ];
@@ -769,6 +772,20 @@ export default function DeveloperSection() {
 
                     <button
                       type="button"
+                      onClick={() => setActiveTab('date-fix')}
+                      className="w-full flex items-center justify-between p-3 bg-gray-50 dark:bg-zinc-900/60 hover:bg-emerald-50/70 dark:hover:bg-zinc-800 rounded-xl border border-gray-200 dark:border-zinc-700 transition-all group"
+                    >
+                      <div className="flex items-center gap-3 text-sm font-bold text-slate-700 dark:text-slate-200">
+                        <div className="p-2 bg-rose-100 dark:bg-rose-900/30 text-rose-700 dark:text-rose-400 rounded-lg">
+                          <CalendarRange size={16} />
+                        </div>
+                        Fix Loft Leaf Record Date
+                      </div>
+                      <ArrowRight size={16} className="text-slate-400 group-hover:text-[#1B6A31] group-hover:translate-x-0.5 transition-all" />
+                    </button>
+
+                    <button
+                      type="button"
                       onClick={() => setActiveTab('audit')}
                       className="w-full flex items-center justify-between p-3 bg-gray-50 dark:bg-zinc-900/60 hover:bg-emerald-50/70 dark:hover:bg-zinc-800 rounded-xl border border-gray-200 dark:border-zinc-700 transition-all group"
                     >
@@ -923,6 +940,12 @@ export default function DeveloperSection() {
           {activeTab === 'audit' && (
             <div className="animate-in fade-in slide-in-from-bottom-4 duration-300 h-full w-full">
               <MissingRecords />
+            </div>
+          )}
+
+          {activeTab === 'date-fix' && (
+            <div className="animate-in fade-in slide-in-from-bottom-4 duration-300 h-full w-full">
+              <LoftLeafDateFix />
             </div>
           )}
 
