@@ -47,6 +47,7 @@ import DefaultThemeSelector, {
   clearAuthPreservingPrefs,
   resolveInitialDarkMode,
 } from '@/components/DefaultThemeSelector';
+import { useTokenExpiryLogout } from '@/hooks/useTokenExpiry';
 import { useChristmas } from '@/context/ChristmasContext';
 import {
   FairyLightsStrip,
@@ -54,6 +55,7 @@ import {
   SidebarChristmasAccent,
   SnowToggleButton,
 } from '@/components/christmas/ChristmasEffects';
+import NewYear2027Splash from '@/components/NewYear2027Splash';
 import api from '@/services/api';
 
 import SystemUpdates from './SystemUpdates';
@@ -108,6 +110,7 @@ const getCurrentMonth = () => {
 export default function DeveloperSection() {
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState('overview');
+  const [showNyPreview, setShowNyPreview] = useState(false);
   const { seasonalTheme, isSeasonalActive, isUpdatingTheme, setSeasonalThemeGlobal } = useChristmas();
 
   const currentUsername = localStorage.getItem('username') || 'Developer';
@@ -154,6 +157,9 @@ export default function DeveloperSection() {
     totalInvoices: 0,
     totalAuditLogs: 0,
   });
+
+  // Auto logout when JWT expires (preserving theme preferences)
+  useTokenExpiryLogout();
 
   // Restrict access to Developer only
   useEffect(() => {
@@ -630,6 +636,17 @@ export default function DeveloperSection() {
                     <p className={`text-xs font-medium mt-0.5 ${isSeasonalActive ? 'text-[#FEF9C3]/90' : 'text-slate-500 dark:text-slate-400'}`}>
                       Switch globally in 1 click between Normal operations, Christmas Mode, and New Year 2027 Golden Sparkles & Greetings.
                     </p>
+                    <button
+                      type="button"
+                      onClick={() => setShowNyPreview(true)}
+                      className={`mt-2 inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-[11px] font-bold border transition-all cursor-pointer ${
+                        isSeasonalActive
+                          ? 'bg-white/15 hover:bg-white/25 text-[#FEF08A] border-white/25'
+                          : 'bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/50 dark:hover:bg-emerald-900/60 text-[#1B6A31] dark:text-green-400 border-emerald-200 dark:border-emerald-800/50'
+                      }`}
+                    >
+                      <Sparkles size={12} /> Preview 2027 Welcome Screen (10s)
+                    </button>
                   </div>
                 </div>
 
@@ -922,6 +939,15 @@ export default function DeveloperSection() {
           )}
         </main>
       </div>
+
+      {showNyPreview && (
+        <NewYear2027Splash
+          username={currentUsername}
+          sectionTitle="Developer Section"
+          durationMs={10000}
+          onComplete={() => setShowNyPreview(false)}
+        />
+      )}
     </div>
   );
 }

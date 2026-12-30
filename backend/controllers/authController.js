@@ -54,7 +54,8 @@ export const loginUser = async (req, res) => {
       role: user.role, 
       username: user.username,
       allowedPaths: user.allowedPaths,
-      allowedPages: user.allowedPages 
+      allowedPages: user.allowedPages,
+      seenNewYear2027: user.seenNewYearGreetingYear === 2027
     });
   } catch (error) {
     console.error("Login Error:", error);
@@ -86,5 +87,18 @@ export const logoutUser = async (req, res) => {
   } catch (error) {
     console.error("Logout Error:", error);
     res.status(500).json({ error: "Server error during logout." });
+  }
+};
+
+// Mark New Year 2027 splash as seen once for the authenticated user
+export const markNewYearGreetingSeen = async (req, res) => {
+  try {
+    if (req.user?.id) {
+      await User.findByIdAndUpdate(req.user.id, { $set: { seenNewYearGreetingYear: 2027 } });
+    }
+    res.status(200).json({ success: true });
+  } catch (error) {
+    console.error("New Year Greeting Flag Error:", error);
+    res.status(500).json({ success: false, message: "Failed to save greeting status." });
   }
 };

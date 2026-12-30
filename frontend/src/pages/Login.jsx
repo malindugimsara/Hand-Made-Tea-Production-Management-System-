@@ -27,6 +27,7 @@ import {
   SnowToggleButton,
 } from '@/components/christmas/ChristmasEffects';
 import { applyPreferredThemeOnLogin } from '@/components/DefaultThemeSelector';
+import NewYear2027Splash, { isJanuary2027LK } from '@/components/NewYear2027Splash';
 
 // ─────────────────────────────────────────────────────────────
 // SECTION ORDER & METADATA — Strict Green & Yellow Palette Only
@@ -228,6 +229,8 @@ export default function Login() {
   const [allowedSystems, setAllowedSystems] = useState([]);
   const [selectedSystem, setSelectedSystem] = useState('handmade');
   const [loggedInUser, setLoggedInUser] = useState({ name: '', role: '' });
+  const [nySplashTarget, setNySplashTarget] = useState(null);
+  const [canShowNySplash, setCanShowNySplash] = useState(false);
 
   useEffect(() => {
     document.documentElement.classList.remove('dark');
@@ -309,6 +312,15 @@ export default function Login() {
         const displayName = data.username || username.trim();
         setLoggedInUser({ name: displayName, role: userRole });
 
+        const isNyPreview = new URLSearchParams(location.search).get('previewNewYear') === '1';
+        const localSeenKey = `ums_ny2027_seen_${displayName.toLowerCase()}`;
+        const eligibleNySplash =
+          isNyPreview ||
+          (isJanuary2027LK() &&
+            !data.seenNewYear2027 &&
+            !localStorage.getItem(localSeenKey));
+        setCanShowNySplash(eligibleNySplash);
+
         if (christmasMode) {
           toast(`🎄 Merry Christmas ${displayName}!`, {
             id: 'xmas-welcome',
@@ -335,13 +347,30 @@ export default function Login() {
           });
         }
 
+        const triggerNySplashOrNavigate = (targetSystem, delayMs) => {
+          if (eligibleNySplash) {
+            if (!isNyPreview) {
+              try {
+                localStorage.setItem(localSeenKey, 'true');
+              } catch {
+                // ignore storage errors
+              }
+              api.put('/api/auth/new-year-seen').catch(() => {});
+            }
+            setCanShowNySplash(false);
+            setNySplashTarget(targetSystem);
+          } else {
+            setLoginStep('success');
+            setTimeout(() => navigate(ROUTE_MAP[targetSystem]), delayMs);
+          }
+        };
+
         // 3. Navigate appropriately
         if (allowed.length === 1) {
           const target = allowed[0];
           setSelectedSystem(target);
           localStorage.setItem('activeSystem', target);
-          setLoginStep('success');
-          setTimeout(() => navigate(ROUTE_MAP[target]), 1000);
+          triggerNySplashOrNavigate(target, 1000);
         } else {
           setAllowedSystems(allowed);
           setLoginStep('select');
@@ -378,8 +407,23 @@ export default function Login() {
   const handleSystemSelection = (system) => {
     setSelectedSystem(system);
     localStorage.setItem('activeSystem', system);
-    setLoginStep('success');
-    setTimeout(() => navigate(ROUTE_MAP[system]), 950);
+    if (canShowNySplash) {
+      const isNyPreview = new URLSearchParams(location.search).get('previewNewYear') === '1';
+      if (!isNyPreview) {
+        const displayName = loggedInUser.name || localStorage.getItem('username') || 'user';
+        try {
+          localStorage.setItem(`ums_ny2027_seen_${displayName.toLowerCase()}`, 'true');
+        } catch {
+          // ignore storage errors
+        }
+        api.put('/api/auth/new-year-seen').catch(() => {});
+      }
+      setCanShowNySplash(false);
+      setNySplashTarget(system);
+    } else {
+      setLoginStep('success');
+      setTimeout(() => navigate(ROUTE_MAP[system]), 950);
+    }
   };
 
   const handleSwitchAccount = () => {
@@ -821,6 +865,15 @@ export default function Login() {
           © {new Date().getFullYear()} Athukorala Group • Unified Management System
         </p>
       </footer>
+
+      {nySplashTarget && (
+        <NewYear2027Splash
+          username={loggedInUser.name || 'Team Member'}
+          sectionTitle={(SECTION_META[nySplashTarget] || SECTION_META.factory).title}
+          durationMs={10000}
+          onComplete={() => navigate(ROUTE_MAP[nySplashTarget])}
+        />
+      )}
     </div>
   );
 }
