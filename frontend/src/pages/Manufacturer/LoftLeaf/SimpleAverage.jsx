@@ -3,7 +3,7 @@ import toast from "react-hot-toast";
 import { RefreshCw, Calendar, Table as TableIcon, LayoutList, LayoutGrid, FileSpreadsheet, FileDown, Download, ChevronDown } from "lucide-react";
 import * as XLSX from "xlsx-js-style";
 import jsPDF from "jspdf";
-import autoTable from "jspdf-autotable";
+import html2canvas from "html2canvas";
 
 export default function SimpleAverage() {
   const BACKEND_URL = import.meta.env.VITE_BACKEND_URL;
@@ -96,194 +96,145 @@ export default function SimpleAverage() {
   // --- HIGHLIGHT CONDITION ---
   const isLowBestValue = (dataKey, val) => dataKey === "bestPercentage" && val !== null && val > 0 && val < 30;
 
-  // --- PDF EXPORT LOGIC ---
+  // --- PDF EXPORT (A4 LANDSCAPE, HTML2CANVAS) ---
   const generatePDF = async (mode = "simplified") => {
     setShowDownloadMenu(false);
-
-    if (Object.keys(matrixData).length === 0) {
+    if (loading || !records.length) {
       toast.error("No data available to generate report!");
       return;
     }
-
     const toastId = toast.loading("Generating PDF Report...");
+    let wrapper;
     try {
-      const isDetailed = mode === "detailed";
-      const doc = new jsPDF(isDetailed ? "l" : "p", "pt", isDetailed ? "a3" : "a4");
-      const pageWidth = doc.internal.pageSize.getWidth();
-      const pageHeight = doc.internal.pageSize.getHeight();
-      const margin = isDetailed ? 25 : 40;
-      const THEME_COLOR = [29, 78, 216];
-
-      doc.setTextColor(THEME_COLOR[0], THEME_COLOR[1], THEME_COLOR[2]);
-      doc.setFont("helvetica", "bold");
-      doc.setFontSize(28);
-      doc.text("AG", margin, 50);
-      doc.setFontSize(8);
-      doc.text("ATHUKORALA GROUP", margin, 62);
-
-      doc.setFontSize(18);
-      doc.setTextColor(THEME_COLOR[0], THEME_COLOR[1], THEME_COLOR[2]);
-      doc.text(`Sheet 2: Simple Averages ${isDetailed ? "Detailed Report" : "Summary"}`, 160, 42);
-
-      doc.setFontSize(10);
-      doc.setTextColor(100, 100, 100);
-      doc.setFont("helvetica", "normal");
-      doc.text(`Reporting Month: ${selectedMonth} (Factory Samples Only)`, 160, 56);
-
-      const dateObj = new Date();
-      const timeString = dateObj.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }).toLowerCase();
-      const dateString = dateObj.toISOString().split("T")[0];
-
-      doc.setFontSize(9);
-      doc.text(`Generated: ${dateString} ${timeString}`, pageWidth - margin, isDetailed ? 50 : 70, { align: 'right' });
-
-      doc.setDrawColor(220, 220, 220);
-      doc.setLineWidth(1);
-      doc.line(margin, 80, pageWidth - margin, 80);
-
-      let currentY = 100;
-
-      const drawPdfTable = (title, dataKey, themeColorRgb) => {
-        const estimatedHeight = 45 + (Object.keys(matrixData).length + 1) * (isDetailed ? 19 : 23);
-
-        if (currentY + estimatedHeight > pageHeight - 75) {
-          doc.addPage();
-          currentY = 40;
-        }
-
-        doc.setFontSize(12);
-        doc.setTextColor(themeColorRgb[0], themeColorRgb[1], themeColorRgb[2]);
-        doc.setFont("helvetica", "bold");
-        doc.text(title, margin, currentY);
-        currentY += 15;
-
-        const body = [];
-        const highlightRows = [];
-
-        Object.keys(matrixData).forEach((routeKey) => {
-          const data = matrixData[routeKey];
-          let rowSum = 0;
-          let activeDays = 0;
-          const dailyValues = [];
-          const highlightCells = [];
-
-          daysArray.forEach((day) => {
-            const val = data[day][dataKey];
-
-            if (val !== null && val > 0) {
-              rowSum += val;
-              activeDays++;
-            }
-
-            dailyValues.push(val !== null && val > 0 ? Math.round(val) : "-");
-            highlightCells.push(isLowBestValue(dataKey, val));
-          });
-
-          const rowAverage = activeDays > 0 ? (rowSum / activeDays) : 0;
-
-          body.push([
-            data.fullName,
-            ...(isDetailed ? dailyValues : []),
-            activeDays > 0 ? activeDays : "-",
-            rowSum > 0 ? rowSum.toFixed(2) : "-",
-            activeDays > 0 ? `${rowAverage.toFixed(2)}%` : "-"
-          ]);
-
-          highlightRows.push({
-            daily: highlightCells,
-            average: isLowBestValue(dataKey, rowAverage)
-          });
+      const targetWidth = 1123;
+      const source = document.getElementById(`average-pdf-${mode}`);
+      if (!source) throw new Error("Print area not found.");
+      wrapper = document.createElement("div");
+      Object.assign(wrapper.style, {
+        position: "absolute", left: "-10000px", top: "0", width: `${targetWidth}px`,
+        backgroundColor: "#ffffff", margin: "0", padding: "0", pointerEvents: "none"
+      });
+      const clone = source.cloneNode(true);
+      Object.assign(clone.style, { display: "block", width: `${targetWidth}px`, padding: "0", margin: "0", boxSizing: "border-box" });
+      clone.querySelectorAll("[data-generated-time]").forEach(el => { el.textContent = new Date().toLocaleString("en-GB"); });
+      wrapper.appendChild(clone);
+      document.body.appendChild(wrapper);
+      // Load the real company logo using the same method as WeightAverage.
+      const logoResponse = await fetch(`${import.meta.env.BASE_URL || "/"}logo.png`);
+      if (!logoResponse.ok) throw new Error("Company logo could not be loaded.");
+      const logoBlob = await logoResponse.blob();
+      const logoDataUrl = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = () => reject(reader.error);
+        reader.readAsDataURL(logoBlob);
+      });
+      await Promise.all(Array.from(clone.querySelectorAll("[data-company-logo]")).map(async img => {
+        img.src = logoDataUrl;
+        await img.decode();
+      }));
+      if (document.fonts?.ready) await document.fonts.ready;
+      const pdf = new jsPDF({ orientation: "landscape", unit: "pt", format: "a4", compress: true });
+      const pageWidth = pdf.internal.pageSize.getWidth();
+      const pageHeight = pdf.internal.pageSize.getHeight();
+      const margin = 5 * 0.75;
+      const availableWidth = pageWidth - 2 * margin;
+      const availableHeight = pageHeight - 2 * margin - 20;
+      const sections = Array.from(clone.querySelectorAll("[data-pdf-page]"));
+      for (let i = 0; i < sections.length; i++) {
+        const section = sections[i];
+        const canvas = await html2canvas(section, {
+          scale: 3, useCORS: true, backgroundColor: "#ffffff", logging: false,
+          windowWidth: targetWidth, windowHeight: 794
         });
-
-        const headers = [
-          "Route",
-          ...(isDetailed ? daysArray.map(day => String(day)) : []),
-          "Active Days",
-          "Sum of %",
-          "Simple Average %"
-        ];
-
-        const averageColumn = headers.length - 1;
-        const columnStyles = {
-          0: { halign: 'left', fontStyle: 'bold', cellWidth: isDetailed ? 110 : 'auto' },
-          [averageColumn - 2]: { halign: 'center', cellWidth: isDetailed ? 48 : 'auto' },
-          [averageColumn - 1]: { halign: 'center', cellWidth: isDetailed ? 48 : 'auto' },
-          [averageColumn]: { halign: 'center', fontStyle: 'bold', cellWidth: isDetailed ? 65 : 'auto' }
-        };
-
-        if (isDetailed) {
-          const dailyWidth = (pageWidth - margin * 2 - 110 - 48 - 48 - 65) / daysArray.length;
-          daysArray.forEach((day, index) => {
-            columnStyles[index + 1] = { cellWidth: dailyWidth, halign: 'center' };
-          });
-        }
-
-        autoTable(doc, {
-          startY: currentY,
-          head: [headers],
-          body: body,
-          theme: 'grid',
-          margin: { left: margin, right: margin, bottom: 70 },
-          headStyles: { fillColor: themeColorRgb, textColor: [255, 255, 255], fontStyle: 'bold', halign: 'center' },
-          columnStyles: columnStyles,
-          styles: { fontSize: isDetailed ? 7 : 10, cellPadding: isDetailed ? 3 : 5, halign: 'center', valign: 'middle' },
-
-          didParseCell: (cellData) => {
-            if (cellData.section !== "body" || dataKey !== "bestPercentage") return;
-
-            const rowHighlights = highlightRows[cellData.row.index];
-            const colIndex = cellData.column.index;
-
-            if (isDetailed && colIndex >= 1 && colIndex <= daysArray.length && rowHighlights?.daily[colIndex - 1]) {
-              cellData.cell.styles.fillColor = [254, 202, 202];
-              cellData.cell.styles.textColor = [185, 28, 28];
-              cellData.cell.styles.fontStyle = "bold";
-            }
-
-            if (colIndex === averageColumn && rowHighlights?.average) {
-              cellData.cell.styles.fillColor = [220, 38, 38];
-              cellData.cell.styles.textColor = [255, 255, 255];
-              cellData.cell.styles.fontStyle = "bold";
-            }
-          }
-        });
-
-        currentY = doc.lastAutoTable.finalY + 30;
-      };
-
-      drawPdfTable("1. BEST TEA AVERAGE %", "bestPercentage", [27, 106, 49]);
-      drawPdfTable("2. BELOW BEST TEA AVERAGE %", "belowBestPercentage", [217, 119, 6]);
-      drawPdfTable("3. POOR TEA AVERAGE %", "poorPercentage", [220, 38, 38]);
-
-      const totalPages = doc.internal.getNumberOfPages();
-
-      for (let page = 1; page <= totalPages; page++) {
-        doc.setPage(page);
-        const footerY = pageHeight - 45;
-
-        doc.setDrawColor(220, 220, 220);
-        doc.line(margin, footerY - 10, pageWidth - margin, footerY - 10);
-
-        doc.setFontSize(9);
-        doc.setTextColor(100, 100, 100);
-        doc.setFont("helvetica", "normal");
-        doc.text("Generated By:", margin, footerY);
-
-        doc.setFont("helvetica", "bold");
-        doc.setTextColor(0, 0, 0);
-        doc.text(`${currentUsername} (${userRole})`, margin, footerY + 15);
-
-        doc.setFont("helvetica", "normal");
-        doc.setTextColor(100, 100, 100);
-        doc.text(`Page ${page} of ${totalPages}`, pageWidth - margin, footerY + 15, { align: "right" });
+        if (i > 0) pdf.addPage();
+        const width = Math.min(availableWidth, availableHeight * canvas.width / canvas.height);
+        const height = width * canvas.height / canvas.width;
+        pdf.addImage(canvas.toDataURL("image/png"), "PNG", (pageWidth - width) / 2, margin, width, height, undefined, "FAST");
+        pdf.setDrawColor(220, 220, 220);
+        pdf.setLineWidth(0.4);
+        pdf.line(margin, pageHeight - margin - 18, pageWidth - margin, pageHeight - margin - 18);
+        pdf.setFont("helvetica", "normal");
+        pdf.setFontSize(7);
+        pdf.setTextColor(128, 128, 128);
+        pdf.text(`Page ${i + 1} of ${sections.length} - Generated by Unified Management System`, pageWidth / 2, pageHeight - margin - 8, { align: "center" });
       }
-
-      doc.save(`Sheet2_Simple_Averages_${isDetailed ? "Detailed_" : ""}${selectedMonth}.pdf`);
+      pdf.save(`Sheet2_Simple_Averages_${mode === "detailed" ? "Detailed_" : ""}${selectedMonth}.pdf`);
       toast.success("PDF downloaded successfully!", { id: toastId });
     } catch (error) {
       console.error(error);
       toast.error("Failed to generate PDF.", { id: toastId });
+    } finally {
+      wrapper?.remove();
     }
+  };
+
+  // --- HIDDEN HTML REPORT ---
+  const renderPDF = (mode) => {
+    const detailed = mode === "detailed";
+    const groups = [
+      ["1. BEST TEA AVERAGE %", "bestPercentage", "#1B6A31"],
+      ["2. BELOW BEST TEA AVERAGE %", "belowBestPercentage", "#D97706"],
+      ["3. POOR TEA AVERAGE %", "poorPercentage", "#DC2626"]
+    ];
+    const cell = {
+      border: "1px solid #c7c7c7", padding: detailed ? "7px 2px" : "8px 10px",
+      textAlign: "center", verticalAlign: "middle", lineHeight: "1.3",
+      color: "#404040", overflowWrap: "normal", fontWeight: 400
+    };
+    const headerCell = {
+      ...cell, backgroundColor: "inherit", color: "#ffffff", fontWeight: 700,
+      border: "1px solid transparent", padding: detailed ? "8px 2px" : "9px 10px"
+    };
+    return (
+      <div id={`average-pdf-${mode}`} style={{ display: "none", width: "1123px", background: "#ffffff", color: "#000000", fontFamily: "Arial, sans-serif" }}>
+        {groups.map(([title, dataKey, color]) => (
+          <div key={dataKey} data-pdf-page style={{ background: "#ffffff", padding: "5px", boxSizing: "border-box", width: "100%" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: "18px", borderBottom: "1px solid #d1d5db", paddingBottom: "10px", marginBottom: "15px" }}>
+              <img data-company-logo alt="Athukorala Group logo" style={{ width: "86px", height: "86px", objectFit: "contain", flexShrink: 0 }} />
+              <div style={{ flex: 1 }}>
+                <div style={{ fontSize: "24px", fontWeight: "bold", color: "#1B6A31", lineHeight: "1.2" }}>ATHUKORALA GROUP (PVT) LTD</div>
+                <div style={{ fontSize: "18px", fontWeight: "bold", color: "#282828", marginTop: "4px" }}>Sheet 2: Simple Averages {detailed ? "Detailed Report" : "Summary"}</div>
+                <div style={{ fontSize: "13px", color: "#4b5563", marginTop: "4px" }}>Reporting Month: {selectedMonth} (Factory Samples Only)</div>
+              </div>
+              <div style={{ fontSize: "11px", color: "#4b5563" }}>Generated: <span data-generated-time /></div>
+            </div>
+            <h3 style={{ fontSize: "17px", fontWeight: "bold", color, margin: "0 0 12px" }}>{title}</h3>
+            <table style={{ width: "100%", tableLayout: "fixed", borderCollapse: "collapse", fontSize: detailed ? "11px" : "15px" }}>
+              <colgroup>
+                <col style={{ width: detailed ? "16%" : "30%" }} />
+                {detailed && daysArray.map(day => <col key={day} style={{ width: `${62 / daysArray.length}%` }} />)}
+                <col style={{ width: detailed ? "7%" : "25%" }} />
+                <col style={{ width: detailed ? "7%" : "20%" }} />
+                <col style={{ width: detailed ? "8%" : "25%" }} />
+              </colgroup>
+              <thead style={{ backgroundColor: color, color: "#ffffff" }}>
+                <tr>{["Route", ...(detailed ? daysArray : []), "Active Days", "Sum of %", "Simple Average %"].map((label, i) => <th key={i} style={headerCell}>{label}</th>)}</tr>
+              </thead>
+              <tbody>
+                {Object.entries(matrixData).map(([routeKey, data]) => {
+                  const values = daysArray.map(day => data[day][dataKey]);
+                  const active = values.filter(value => value !== null && value > 0);
+                  const sum = active.reduce((total, value) => total + value, 0);
+                  const average = active.length ? sum / active.length : 0;
+                  const lowAverage = isLowBestValue(dataKey, average);
+                  return (
+                    <tr key={routeKey} style={{ backgroundColor: "#ffffff" }}>
+                      <td style={{ ...cell, textAlign: "left", fontWeight: "bold" }}>{data.fullName}</td>
+                      {detailed && values.map((value, i) => <td key={i} style={{ ...cell, ...(isLowBestValue(dataKey, value) ? { backgroundColor: "#FECACA", color: "#B91C1C", fontWeight: "bold" } : {}) }}>{value !== null && value > 0 ? Math.round(value) : "-"}</td>)}
+                      <td style={cell}>{active.length || "-"}</td>
+                      <td style={cell}>{sum > 0 ? sum.toFixed(2) : "-"}</td>
+                      <td style={{ ...cell, fontWeight: "bold", ...(lowAverage ? { backgroundColor: "#DC2626", color: "#ffffff" } : {}) }}>{active.length ? `${average.toFixed(2)}%` : "-"}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+            <div style={{ marginTop: "18px", fontSize: "12px", color: "#4b5563" }}>Generated By: <strong>{currentUsername} ({userRole || "User"})</strong></div>
+          </div>
+        ))}
+      </div>
+    );
   };
 
   // --- EXCEL EXPORT LOGIC ---
@@ -622,6 +573,8 @@ export default function SimpleAverage() {
           })}
         </div>
       )}
+      {renderPDF("simplified")}
+      {renderPDF("detailed")}
     </div>
   );
 }
