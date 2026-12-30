@@ -205,7 +205,6 @@ export default function PDFDownloader({
             }
 
             const finalUserName = userName || localStorage.getItem('username') || localStorage.getItem('userName') || 'System User';
-            const finalUserRole = userRole || localStorage.getItem('userRole') || localStorage.getItem('role') || 'Authorized User';
 
             doc.setFontSize(10);
             doc.setTextColor(100, 100, 100);
