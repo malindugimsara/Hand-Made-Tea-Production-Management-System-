@@ -271,7 +271,7 @@ export default function SimpleAverage() {
 
         doc.setFont("helvetica", "bold");
         doc.setTextColor(0, 0, 0);
-        doc.text(`${currentUsername} (${userRole})`, margin, footerY + 15);
+        doc.text(`${currentUsername}`, margin, footerY + 15);
 
         doc.setFont("helvetica", "normal");
         doc.setTextColor(100, 100, 100);

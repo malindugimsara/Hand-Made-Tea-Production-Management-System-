@@ -799,7 +799,7 @@ const WitherLeafSummary = () => {
                   <div style={{ marginTop: '48px', paddingTop: '20px', borderTop: '2px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', fontSize: '12px', fontWeight: '700' }}>
                     <div>
                       <p style={{ color: '#64748b', fontWeight: '800', fontSize: '10px', margin: 0, marginBottom: '6px', textTransform: 'uppercase', letterSpacing: '0.5px' }}>{t.genBy}</p>
-                      <p style={{ color: '#0f172a', margin: 0, fontSize: '14px' }}>{currentUsername} <span style={{ color: '#64748b', fontSize: '12px', fontWeight: '500' }}>({userRole})</span></p>
+                      <p style={{ color: '#0f172a', margin: 0, fontSize: '14px' }}>{currentUsername}</p>
                     </div>
                     <div style={{ textAlign: 'center' }}>
                       <p style={{ color: '#cbd5e1', margin: 0, marginBottom: '6px', letterSpacing: '3px' }}>....................................................................</p>
