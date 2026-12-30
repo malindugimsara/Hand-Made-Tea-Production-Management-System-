@@ -124,7 +124,7 @@ export default function GreenLeafMonthlyCommission() {
         toast.success("Commission rates applied successfully.");
     };
 
-    // --- DAILY COMMISSION CALCULATION ---
+    // --- DAILY COMMISSION CALCULATIONS ---
     const dailyCommissionRecords = useMemo(() => {
         return records
             .filter(record => record.date && String(record.date).slice(0, 7) === selectedMonth)
@@ -264,7 +264,7 @@ export default function GreenLeafMonthlyCommission() {
         return { dates, routes, data, dailyTotals };
     }, [filteredRecords, routeSummary]);
 
-    // --- PDF EXPORT (ORIGINAL HTML PRINT METHOD) ---
+    // --- PDF EXPORT (A4 LANDSCAPE - 5PX PADDING) ---
     const downloadPDF = async () => {
         setShowDownloadMenu(false);
 
@@ -281,69 +281,96 @@ export default function GreenLeafMonthlyCommission() {
 
             if (!originalElement) throw new Error("Print area not found.");
 
-            const targetWidth = 1122;
+            const targetWidth = 1123;
 
             cloneWrapper = document.createElement("div");
             cloneWrapper.style.position = "absolute";
-            cloneWrapper.style.top = "-9999px";
-            cloneWrapper.style.left = "-9999px";
+            cloneWrapper.style.top = "-10000px";
+            cloneWrapper.style.left = "-10000px";
             cloneWrapper.style.width = `${targetWidth}px`;
+            cloneWrapper.style.height = "auto";
+            cloneWrapper.style.padding = "0";
+            cloneWrapper.style.margin = "0";
             cloneWrapper.style.backgroundColor = "#ffffff";
             cloneWrapper.style.zIndex = "-9999";
 
             const clone = originalElement.cloneNode(true);
+
             clone.style.display = "block";
             clone.style.width = `${targetWidth}px`;
+            clone.style.height = "auto";
+            clone.style.minHeight = "0";
+            clone.style.margin = "0";
+            clone.style.padding = "5px";
+            clone.style.boxSizing = "border-box";
+
+            const generatedTime = clone.querySelector("[data-generated-time]");
+            if (generatedTime) generatedTime.textContent = new Date().toLocaleString("en-GB");
 
             cloneWrapper.appendChild(clone);
             document.body.appendChild(cloneWrapper);
 
-            // Wait for company logo and fonts
-            await Promise.all(Array.from(clone.querySelectorAll("img")).map(img => img.decode()));
+            await Promise.all(
+                Array.from(clone.querySelectorAll("img")).map(img => img.decode())
+            );
 
             if (document.fonts?.ready) await document.fonts.ready;
 
             await new Promise(resolve => setTimeout(resolve, 300));
 
             const canvas = await html2canvas(cloneWrapper, {
-                scale: 2,
+                scale: 3,
                 useCORS: true,
                 backgroundColor: "#ffffff",
                 logging: false,
                 width: targetWidth,
-                windowWidth: targetWidth
+                height: Math.ceil(cloneWrapper.getBoundingClientRect().height),
+                windowWidth: targetWidth,
+                windowHeight: Math.max(794, Math.ceil(cloneWrapper.getBoundingClientRect().height))
             });
 
-            const imgData = canvas.toDataURL("image/jpeg", 1.0);
-            const pdf = new jsPDF("landscape", "pt", "a4");
+            const imgData = canvas.toDataURL("image/png");
+
+            const pdf = new jsPDF({
+                orientation: "landscape",
+                unit: "pt",
+                format: "a4",
+                compress: true
+            });
 
             const pdfPageWidth = pdf.internal.pageSize.getWidth();
             const pdfPageHeight = pdf.internal.pageSize.getHeight();
 
-            const margin = 15;
-            const maxW = pdfPageWidth - margin * 2;
-            const maxH = pdfPageHeight - margin * 2 - 15;
+            const marginX = 0;
+            const marginTop = 0;
+            const footerSpace = 20;
 
-            let finalW = maxW;
+            const availableWidth = pdfPageWidth - marginX * 2;
+            const availableHeight = pdfPageHeight - marginTop - footerSpace;
+
+            let finalW = availableWidth;
             let finalH = (canvas.height * finalW) / canvas.width;
 
-            if (finalH > maxH) {
-                finalH = maxH;
+            if (finalH > availableHeight) {
+                finalH = availableHeight;
                 finalW = (canvas.width * finalH) / canvas.height;
             }
 
             const x = (pdfPageWidth - finalW) / 2;
-            const y = margin;
 
-            pdf.addImage(imgData, "JPEG", x, y, finalW, finalH);
+            pdf.addImage(imgData, "PNG", x, marginTop, finalW, finalH, undefined, "FAST");
 
-            pdf.setFontSize(8);
+            // --- PDF FOOTER ---
+            pdf.setDrawColor(220, 220, 220);
+            pdf.setLineWidth(0.4);
+            pdf.line(5, pdfPageHeight - 18, pdfPageWidth - 5, pdfPageHeight - 18);
+
+            pdf.setFontSize(7);
             pdf.setTextColor(128, 128, 128);
-
             pdf.text(
                 "Page 1 of 1 - Generated by Unified Management System",
                 pdfPageWidth / 2,
-                pdfPageHeight - 15,
+                pdfPageHeight - 8,
                 { align: "center" }
             );
 
@@ -381,10 +408,7 @@ export default function GreenLeafMonthlyCommission() {
                 alignment: { horizontal: "center", vertical: "center" }
             };
 
-            const numberStyle = {
-                numFmt: "#,##0.00",
-                alignment: { horizontal: "right" }
-            };
+            const numberStyle = { numFmt: "#,##0.00", alignment: { horizontal: "right" } };
 
             const totalStyle = {
                 ...numberStyle,
@@ -429,8 +453,7 @@ export default function GreenLeafMonthlyCommission() {
             summaryData.push([
                 { v: "GRAND TOTAL", s: totalStyle },
                 { v: totals.totalKg, t: "n", s: totalStyle },
-                "",
-                "",
+                "", "",
                 { v: totals.eligibleKg, t: "n", s: totalStyle },
                 { v: totals.pendingRecords, t: "n", s: totalStyle },
                 { v: totals.totalCommission, t: "n", s: totalStyle }
@@ -471,13 +494,9 @@ export default function GreenLeafMonthlyCommission() {
                         s: isLowBest ? lowBestStyle : { numFmt: "0.00%", alignment: { horizontal: "center" } }
                     },
 
-                    record.commissionRate === null ? "" : {
-                        v: record.commissionRate, t: "n", s: numberStyle
-                    },
+                    record.commissionRate === null ? "" : { v: record.commissionRate, t: "n", s: numberStyle },
 
-                    record.commissionAmount === null ? "" : {
-                        v: record.commissionAmount, t: "n", s: numberStyle
-                    },
+                    record.commissionAmount === null ? "" : { v: record.commissionAmount, t: "n", s: numberStyle },
 
                     { v: record.status, s: record.isPending ? pendingStyle : {} }
                 ]);
@@ -487,8 +506,7 @@ export default function GreenLeafMonthlyCommission() {
                 { v: "TOTAL", s: totalStyle },
                 "",
                 { v: totals.totalKg, t: "n", s: totalStyle },
-                "",
-                "",
+                "", "",
                 { v: totals.totalCommission, t: "n", s: totalStyle },
                 ""
             ]);
@@ -518,13 +536,9 @@ export default function GreenLeafMonthlyCommission() {
     };
 
     const inputClass = "w-full px-3 py-2.5 border border-gray-200 dark:border-zinc-700 bg-gray-50 dark:bg-zinc-800 rounded-lg text-sm font-semibold text-gray-800 dark:text-gray-200 outline-none focus:ring-2 focus:ring-green-500/40";
-
     const cellClass = "px-4 py-3 border-b border-r border-gray-100 dark:border-zinc-800 whitespace-nowrap";
-
     const headerClass = "px-4 py-3 border-b border-r border-gray-200 dark:border-zinc-700 whitespace-nowrap font-bold";
-
-    const pdfCellClass = "border border-[#8F8F8F] px-3 py-3";
-
+    const pdfCellClass = "border border-[#8F8F8F] px-2 py-2 break-words";
     const uniqueCode = `GLC/${selectedMonth.replace(/-/g, "")}`;
 
     return (
@@ -537,7 +551,6 @@ export default function GreenLeafMonthlyCommission() {
                     <h2 className="text-xl sm:text-2xl font-bold text-green-800 dark:text-green-500 flex items-center gap-2">
                         <Calculator size={24} /> Green Leaf Monthly Commission
                     </h2>
-
                     <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400 mt-1">
                         Daily factory sample-based commission calculation and monthly route summary
                     </p>
@@ -546,10 +559,8 @@ export default function GreenLeafMonthlyCommission() {
                 {/* --- CONTROLS --- */}
                 <div className="flex flex-col lg:flex-row items-stretch lg:items-center gap-3 mt-4">
 
-                    {/* MONTH PICKER */}
                     <div className="relative w-full lg:w-auto">
                         <Calendar size={18} className="absolute left-3 top-3 text-green-600" />
-
                         <input
                             type="month"
                             value={selectedMonth}
@@ -557,12 +568,12 @@ export default function GreenLeafMonthlyCommission() {
                                 if (e.target.value) setSelectedMonth(e.target.value);
                                 setShowDownloadMenu(false);
                             }}
+                            aria-label="Reporting month"
                             className={`${inputClass} pl-10`}
                         />
                     </div>
 
-                    {/* ROUTE FILTER */}
-                    <select value={selectedRoute} onChange={e => setSelectedRoute(e.target.value)} className={`${inputClass} lg:w-auto`}>
+                    <select value={selectedRoute} onChange={e => setSelectedRoute(e.target.value)} aria-label="Filter by route" className={`${inputClass} lg:w-auto`}>
                         <option value="all">All Routes</option>
                         {availableRoutes.map(route => (
                             <option key={route.key} value={route.key}>{route.name}</option>
@@ -571,7 +582,6 @@ export default function GreenLeafMonthlyCommission() {
 
                     <div className="flex flex-wrap gap-2 lg:ml-auto">
 
-                        {/* COMMISSION SETTINGS BUTTON */}
                         <button
                             onClick={() => {
                                 setDraftRates({ ...rates });
@@ -582,9 +592,8 @@ export default function GreenLeafMonthlyCommission() {
                             <Settings size={17} /> Commission Rates
                         </button>
 
-                        {/* DOWNLOAD DROPDOWN */}
+                        {/* --- DOWNLOAD DROPDOWN --- */}
                         <div className="relative">
-
                             <button
                                 onClick={() => setShowDownloadMenu(!showDownloadMenu)}
                                 disabled={loading || fetchError || filteredRecords.length === 0}
@@ -598,30 +607,21 @@ export default function GreenLeafMonthlyCommission() {
                             {showDownloadMenu && !loading && (
                                 <>
                                     <div className="fixed inset-0 z-40" onClick={() => setShowDownloadMenu(false)} />
-
                                     <div className="absolute right-0 top-full mt-2 w-48 bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-700 rounded-xl shadow-xl z-50 overflow-hidden">
 
-                                        <button
-                                            onClick={downloadPDF}
-                                            className="w-full flex items-center gap-3 px-4 py-3 text-sm font-bold text-left text-gray-700 dark:text-gray-200 hover:bg-red-50 dark:hover:bg-red-950/30"
-                                        >
+                                        <button onClick={downloadPDF} className="w-full flex items-center gap-3 px-4 py-3 text-sm font-bold text-left text-gray-700 dark:text-gray-200 hover:bg-red-50 dark:hover:bg-red-950/30">
                                             <FileDown size={18} className="text-red-600" /> Download PDF
                                         </button>
 
-                                        <button
-                                            onClick={downloadExcel}
-                                            className="w-full flex items-center gap-3 px-4 py-3 text-sm font-bold text-left text-gray-700 dark:text-gray-200 hover:bg-green-50 dark:hover:bg-green-950/30 border-t border-gray-100 dark:border-zinc-800"
-                                        >
+                                        <button onClick={downloadExcel} className="w-full flex items-center gap-3 px-4 py-3 text-sm font-bold text-left text-gray-700 dark:text-gray-200 hover:bg-green-50 dark:hover:bg-green-950/30 border-t border-gray-100 dark:border-zinc-800">
                                             <FileSpreadsheet size={18} className="text-green-600" /> Download Excel
                                         </button>
 
                                     </div>
                                 </>
                             )}
-
                         </div>
 
-                        {/* REFRESH BUTTON */}
                         <button
                             onClick={() => {
                                 setShowDownloadMenu(false);
@@ -635,7 +635,6 @@ export default function GreenLeafMonthlyCommission() {
                         </button>
 
                     </div>
-
                 </div>
 
                 {/* --- COMMISSION SETTINGS --- */}
@@ -652,79 +651,37 @@ export default function GreenLeafMonthlyCommission() {
                                 <label htmlFor="basePercentage" className="block text-xs font-bold text-gray-600 dark:text-gray-400 mb-2">
                                     Minimum Best Percentage (%)
                                 </label>
-
-                                <input
-                                    id="basePercentage"
-                                    type="number"
-                                    name="basePercentage"
-                                    min="0"
-                                    max="100"
-                                    step="0.01"
-                                    value={draftRates.basePercentage}
-                                    onChange={handleRateChange}
-                                    className={inputClass}
-                                />
+                                <input id="basePercentage" type="number" name="basePercentage" min="0" max="100" step="0.01" value={draftRates.basePercentage} onChange={handleRateChange} className={inputClass} />
                             </div>
 
                             <div>
                                 <label htmlFor="baseRate" className="block text-xs font-bold text-gray-600 dark:text-gray-400 mb-2">
                                     Base Commission (Rs./KG)
                                 </label>
-
-                                <input
-                                    id="baseRate"
-                                    type="number"
-                                    name="baseRate"
-                                    min="0"
-                                    step="0.01"
-                                    value={draftRates.baseRate}
-                                    onChange={handleRateChange}
-                                    className={inputClass}
-                                />
+                                <input id="baseRate" type="number" name="baseRate" min="0" step="0.01" value={draftRates.baseRate} onChange={handleRateChange} className={inputClass} />
                             </div>
 
                             <div>
                                 <label htmlFor="incrementRate" className="block text-xs font-bold text-gray-600 dark:text-gray-400 mb-2">
                                     Increment per Additional 1% (Rs./KG)
                                 </label>
-
-                                <input
-                                    id="incrementRate"
-                                    type="number"
-                                    name="incrementRate"
-                                    min="0"
-                                    step="0.01"
-                                    value={draftRates.incrementRate}
-                                    onChange={handleRateChange}
-                                    className={inputClass}
-                                />
+                                <input id="incrementRate" type="number" name="incrementRate" min="0" step="0.01" value={draftRates.incrementRate} onChange={handleRateChange} className={inputClass} />
                             </div>
 
                         </div>
 
                         <div className="flex flex-wrap justify-end gap-2 mt-4">
-
-                            <button
-                                onClick={() => setDraftRates({ ...DEFAULT_RATES })}
-                                className="px-4 py-2 text-sm font-bold text-gray-600 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-zinc-800 rounded-lg"
-                            >
+                            <button onClick={() => setDraftRates({ ...DEFAULT_RATES })} className="px-4 py-2 text-sm font-bold text-gray-600 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-zinc-800 rounded-lg">
                                 Reset Defaults
                             </button>
 
-                            <button
-                                onClick={() => setShowSettings(false)}
-                                className="px-4 py-2 text-sm font-bold text-gray-600 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-zinc-800 rounded-lg"
-                            >
+                            <button onClick={() => setShowSettings(false)} className="px-4 py-2 text-sm font-bold text-gray-600 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-zinc-800 rounded-lg">
                                 Cancel
                             </button>
 
-                            <button
-                                onClick={applyRates}
-                                className="flex items-center gap-2 px-4 py-2 bg-green-600 hover:bg-green-700 text-white rounded-lg text-sm font-bold"
-                            >
+                            <button onClick={applyRates} className="flex items-center gap-2 px-4 py-2 bg-green-600 hover:bg-green-700 text-white rounded-lg text-sm font-bold">
                                 <Save size={16} /> Apply Rates
                             </button>
-
                         </div>
 
                     </div>
@@ -739,7 +696,6 @@ export default function GreenLeafMonthlyCommission() {
 
             </div>
 
-            {/* --- LOADING STATE --- */}
             {loading ? (
                 <div className="py-24 flex flex-col items-center justify-center">
                     <div className="w-9 h-9 border-4 border-green-200 border-t-green-600 rounded-full animate-spin mb-4" />
@@ -750,7 +706,6 @@ export default function GreenLeafMonthlyCommission() {
                     Failed to load records. Please refresh and try again.
                 </div>
             ) : (
-
                 <div className="space-y-6">
 
                     {/* --- SUMMARY CARDS --- */}
@@ -772,16 +727,12 @@ export default function GreenLeafMonthlyCommission() {
 
                         <div className="p-5 bg-white dark:bg-zinc-900 rounded-xl border border-gray-200 dark:border-zinc-800 shadow-sm">
                             <p className="text-xs font-bold text-gray-500 uppercase">Pending Records</p>
-                            <h3 className="text-2xl font-black text-amber-600 dark:text-amber-400 mt-2">
-                                {totals.pendingRecords}
-                            </h3>
+                            <h3 className="text-2xl font-black text-amber-600 dark:text-amber-400 mt-2">{totals.pendingRecords}</h3>
                         </div>
 
                         <div className="p-5 bg-green-700 dark:bg-green-800 rounded-xl shadow-sm text-white">
                             <p className="text-xs font-bold text-green-200 uppercase">Total Commission</p>
-                            <h3 className="text-2xl font-black mt-2">
-                                Rs. {formatNumber(totals.totalCommission)}
-                            </h3>
+                            <h3 className="text-2xl font-black mt-2">Rs. {formatNumber(totals.totalCommission)}</h3>
                         </div>
 
                     </div>
@@ -801,7 +752,6 @@ export default function GreenLeafMonthlyCommission() {
                         </div>
 
                         <div className="overflow-x-auto">
-
                             <table className="w-full text-sm text-center border-collapse min-w-[850px]">
 
                                 <thead className="bg-gray-100 dark:bg-zinc-800 text-gray-600 dark:text-gray-300 text-xs uppercase">
@@ -817,37 +767,25 @@ export default function GreenLeafMonthlyCommission() {
                                 </thead>
 
                                 <tbody className="text-gray-700 dark:text-gray-300">
-
                                     {routeSummary.length === 0 ? (
                                         <tr>
-                                            <td colSpan={7} className="py-10 text-gray-500">
-                                                No records available for the selected month and route.
-                                            </td>
+                                            <td colSpan={7} className="py-10 text-gray-500">No records available for the selected month and route.</td>
                                         </tr>
                                     ) : routeSummary.map(route => (
                                         <tr key={route.routeKey} className="hover:bg-gray-50 dark:hover:bg-zinc-800/50">
 
                                             <td className={`${cellClass} text-left font-bold`}>{route.routeName}</td>
-
                                             <td className={`${cellClass} font-semibold`}>{formatNumber(route.totalKg)}</td>
-
                                             <td className={cellClass}>{route.totalDays}</td>
-
                                             <td className={`${cellClass} text-green-700 dark:text-green-400 font-bold`}>{route.eligibleDays}</td>
-
                                             <td className={cellClass}>{formatNumber(route.eligibleKg)}</td>
-
-                                            <td className={`${cellClass} ${route.pendingRecords > 0 ? "text-amber-600 font-bold" : ""}`}>
-                                                {route.pendingRecords}
-                                            </td>
-
+                                            <td className={`${cellClass} ${route.pendingRecords > 0 ? "text-amber-600 font-bold" : ""}`}>{route.pendingRecords}</td>
                                             <td className={`${cellClass} font-black text-green-800 dark:text-green-400 bg-green-50 dark:bg-green-950/20`}>
                                                 {formatNumber(route.totalCommission)}
                                             </td>
 
                                         </tr>
                                     ))}
-
                                 </tbody>
 
                                 <tfoot>
@@ -858,43 +796,33 @@ export default function GreenLeafMonthlyCommission() {
                                         <td className="px-4 py-4">-</td>
                                         <td className="px-4 py-4">{formatNumber(totals.eligibleKg)}</td>
                                         <td className="px-4 py-4">{totals.pendingRecords}</td>
-                                        <td className="px-4 py-4 bg-green-700 text-white text-base whitespace-nowrap">
-                                            Rs. {formatNumber(totals.totalCommission)}
-                                        </td>
+                                        <td className="px-4 py-4 bg-green-700 text-white text-base whitespace-nowrap">Rs. {formatNumber(totals.totalCommission)}</td>
                                     </tr>
                                 </tfoot>
 
                             </table>
-
                         </div>
-
                     </div>
 
                     {/* --- DAILY COMMISSION MATRIX --- */}
                     <div className="bg-white dark:bg-zinc-900 rounded-xl border border-gray-200 dark:border-zinc-800 shadow-sm overflow-hidden">
 
                         <div className="flex items-center justify-between px-5 py-4 border-b border-gray-200 dark:border-zinc-800">
-
                             <div>
                                 <h3 className="font-bold text-base text-gray-800 dark:text-gray-200">Daily Commission Breakdown</h3>
-                                <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-                                    Daily commission comparison across routes
-                                </p>
+                                <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">Daily commission comparison across routes</p>
                             </div>
 
                             <span className="px-3 py-1.5 bg-gray-100 dark:bg-zinc-800 rounded-lg text-xs font-bold text-gray-600 dark:text-gray-300">
                                 {selectedMonth}
                             </span>
-
                         </div>
 
                         <div className="overflow-auto max-h-[70vh]">
 
                             <table className="w-full min-w-max border-separate border-spacing-0 text-center text-sm">
 
-                                {/* MATRIX HEADER */}
                                 <thead className="sticky top-0 z-20">
-
                                     <tr className="bg-gray-100 dark:bg-zinc-800 text-xs uppercase">
 
                                         <th className="sticky left-0 z-30 bg-gray-100 dark:bg-zinc-800 px-5 py-4 border-b border-r border-gray-200 dark:border-zinc-700 text-left font-bold text-gray-600 dark:text-gray-300">
@@ -902,13 +830,8 @@ export default function GreenLeafMonthlyCommission() {
                                         </th>
 
                                         {dailyMatrix.routes.map(route => (
-                                            <th
-                                                key={route.key}
-                                                title={route.name}
-                                                className="min-w-[115px] px-4 py-3 border-b border-r border-gray-200 dark:border-zinc-700 text-gray-700 dark:text-gray-200"
-                                            >
+                                            <th key={route.key} title={route.name} className="min-w-[115px] px-4 py-3 border-b border-r border-gray-200 dark:border-zinc-700 text-gray-700 dark:text-gray-200">
                                                 <div className="font-black text-sm">{route.key}</div>
-
                                                 <div className="text-[9px] font-medium text-gray-500 dark:text-gray-400 mt-0.5">
                                                     {route.name.split(" - ")[1] || route.name}
                                                 </div>
@@ -920,35 +843,23 @@ export default function GreenLeafMonthlyCommission() {
                                         </th>
 
                                     </tr>
-
                                 </thead>
 
-                                {/* MATRIX BODY */}
                                 <tbody className="bg-white dark:bg-zinc-950">
 
                                     {dailyMatrix.dates.length === 0 ? (
                                         <tr>
-                                            <td colSpan={dailyMatrix.routes.length + 2} className="py-12 text-gray-500">
-                                                No commission records available.
-                                            </td>
+                                            <td colSpan={dailyMatrix.routes.length + 2} className="py-12 text-gray-500">No commission records available.</td>
                                         </tr>
                                     ) : dailyMatrix.dates.map(date => (
 
                                         <tr key={date} className="hover:bg-gray-50 dark:hover:bg-zinc-900/40">
 
-                                            {/* DATE */}
                                             <td className="sticky left-0 z-10 bg-white dark:bg-zinc-950 border-b border-r border-gray-200 dark:border-zinc-800 px-5 py-3 text-left whitespace-nowrap font-bold text-gray-700 dark:text-gray-300">
-
-                                                {new Date(`${date}T00:00:00`).toLocaleDateString("en-GB", {
-                                                    day: "2-digit",
-                                                    month: "short"
-                                                })}
-
+                                                {new Date(`${date}T00:00:00`).toLocaleDateString("en-GB", { day: "2-digit", month: "short" })}
                                             </td>
 
-                                            {/* ROUTE COMMISSION CELLS */}
                                             {dailyMatrix.routes.map(route => {
-
                                                 const dayRecords = dailyMatrix.data.get(`${date}|${route.key}`) || [];
 
                                                 return (
@@ -957,11 +868,9 @@ export default function GreenLeafMonthlyCommission() {
                                                         {dayRecords.length === 0 ? (
                                                             <span className="text-gray-300 dark:text-zinc-600">-</span>
                                                         ) : (
-
                                                             <div className="flex flex-col gap-1">
 
                                                                 {dayRecords.map(record => {
-
                                                                     const isLowBest = record.bestPct !== null && record.bestPct < rates.basePercentage;
 
                                                                     return (
@@ -969,47 +878,39 @@ export default function GreenLeafMonthlyCommission() {
                                                                             key={record.id}
                                                                             title={`Weight: ${record.totalKg ?? "-"} kg | Rate: Rs. ${record.commissionRate ?? "-"} | Status: ${record.status}`}
                                                                             className={`rounded-md px-2 py-2 ${record.isPending
-                                                                                ? "bg-amber-50 dark:bg-amber-950/30 text-amber-700 dark:text-amber-400"
-                                                                                : isLowBest
-                                                                                    ? "bg-red-100 dark:bg-red-950/40 text-red-700 dark:text-red-400"
-                                                                                    : "bg-green-50 dark:bg-green-950/30 text-green-800 dark:text-green-400"
+                                                                                    ? "bg-amber-50 dark:bg-amber-950/30 text-amber-700 dark:text-amber-400"
+                                                                                    : isLowBest
+                                                                                        ? "bg-red-100 dark:bg-red-950/40 text-red-700 dark:text-red-400"
+                                                                                        : "bg-green-50 dark:bg-green-950/30 text-green-800 dark:text-green-400"
                                                                                 }`}
                                                                         >
-
                                                                             <div className="font-bold text-sm tabular-nums">
                                                                                 {record.commissionAmount === null ? "-" : formatNumber(record.commissionAmount)}
                                                                             </div>
-
                                                                             <div className="text-[10px] font-semibold mt-0.5 opacity-80">
                                                                                 {record.isPending ? record.status : `${record.bestPct}% Best`}
                                                                             </div>
-
                                                                         </div>
                                                                     );
                                                                 })}
 
                                                             </div>
-
                                                         )}
 
                                                     </td>
                                                 );
                                             })}
 
-                                            {/* DAILY TOTAL */}
                                             <td className="sticky right-0 z-10 bg-green-50 dark:bg-green-950 border-b border-green-100 dark:border-green-900 px-4 py-3 font-black text-green-800 dark:text-green-400 tabular-nums">
                                                 {formatNumber(dailyMatrix.dailyTotals[date] || 0)}
                                             </td>
 
                                         </tr>
-
                                     ))}
 
                                 </tbody>
 
-                                {/* MATRIX FOOTER */}
                                 <tfoot className="sticky bottom-0 z-20">
-
                                     <tr className="bg-green-700 text-white font-bold">
 
                                         <td className="sticky left-0 z-30 bg-green-800 px-5 py-4 text-left whitespace-nowrap border-r border-green-600">
@@ -1027,29 +928,25 @@ export default function GreenLeafMonthlyCommission() {
                                         </td>
 
                                     </tr>
-
                                 </tfoot>
 
                             </table>
 
                         </div>
 
-                        {/* MATRIX LEGEND */}
+                        {/* --- MATRIX LEGEND --- */}
                         <div className="flex flex-wrap items-center gap-x-5 gap-y-2 px-5 py-3 border-t border-gray-200 dark:border-zinc-800 text-xs text-gray-500 dark:text-gray-400">
 
                             <div className="flex items-center gap-2">
-                                <span className="w-3 h-3 rounded-sm bg-green-100 dark:bg-green-900" />
-                                Eligible
+                                <span className="w-3 h-3 rounded-sm bg-green-100 dark:bg-green-900" /> Eligible
                             </div>
 
                             <div className="flex items-center gap-2">
-                                <span className="w-3 h-3 rounded-sm bg-red-100 dark:bg-red-900" />
-                                Below {rates.basePercentage}%
+                                <span className="w-3 h-3 rounded-sm bg-red-100 dark:bg-red-900" /> Below {rates.basePercentage}%
                             </div>
 
                             <div className="flex items-center gap-2">
-                                <span className="w-3 h-3 rounded-sm bg-amber-100 dark:bg-amber-900" />
-                                Pending
+                                <span className="w-3 h-3 rounded-sm bg-amber-100 dark:bg-amber-900" /> Pending
                             </div>
 
                             <span className="sm:ml-auto">All amounts in LKR</span>
@@ -1059,89 +956,76 @@ export default function GreenLeafMonthlyCommission() {
                     </div>
 
                 </div>
-
             )}
 
             {/* ========================================================= */}
-            {/* --- HIDDEN PRINT AREA FOR PDF DIRECT DOWNLOAD --- */}
+            {/* --- A4 LANDSCAPE PDF PRINT AREA - 5PX PADDING --- */}
             {/* ========================================================= */}
 
             <div
                 id="commission-pdf-print-area"
-                className="bg-[#ffffff] p-10 font-sans text-[#000000]"
-                style={{ width: "1122px", minHeight: "793px", display: "none" }}
+                className="bg-[#ffffff] font-sans text-[#000000]"
+                style={{
+                    width: "1123px",
+                    height: "auto",
+                    display: "none",
+                    padding: "5px",
+                    margin: "0",
+                    boxSizing: "border-box"
+                }}
             >
 
-                {/* --- ORIGINAL COMPANY HEADER --- */}
-                <div className="flex justify-between items-start mb-6 border-b border-[#d1d5db] pb-4">
+                {/* --- COMPANY HEADER --- */}
+                <div className="flex justify-between items-start gap-3 mb-5 border-b border-[#d1d5db] pb-3">
 
-                    <div className="flex items-center gap-4">
+                    <div className="flex items-center gap-3 flex-1 min-w-0">
 
-                        <img
-                            src="/logo.png"
-                            alt="Logo"
-                            className="w-16 h-16 object-contain"
-                        />
+                        <img src="/logo.png" alt="Logo" className="w-14 h-14 object-contain shrink-0" />
 
                         <div>
-
-                            <h1 className="text-[26px] font-bold text-[#1B6A31] uppercase" style={{ fontFamily: "sans-serif" }}>
+                            <h1 className="text-[19px] font-bold text-[#1B6A31] uppercase leading-tight" style={{ fontFamily: "sans-serif" }}>
                                 Athukorala Group (Pvt) Ltd
                             </h1>
 
-                            <h2 className="text-[24px] font-bold mt-1" style={{ fontFamily: "sans-serif" }}>
+                            <h2 className="text-[18px] font-bold mt-1 leading-tight" style={{ fontFamily: "sans-serif" }}>
                                 Green Leaf Monthly Commission
                             </h2>
 
-                            <p className="text-[#4b5563] text-[18px] mt-1">
+                            <p className="text-[#4b5563] text-[13px] mt-1">
                                 Reporting Month: {selectedMonth}
                             </p>
-
                         </div>
 
                     </div>
 
-                    <div className="text-right text-[14px] text-[#6b7280] flex flex-col gap-1">
-
-                        <p>
-                            <strong className="text-[#4b5563]">Document Ref:</strong> {uniqueCode}
-                        </p>
-
-                        <p>
-                            <strong className="text-[#4b5563]">Generated:</strong>{" "}
-                            {new Date().toLocaleString("en-GB")}
-                        </p>
-
-                        <p>
-                            <strong className="text-[#4b5563]">Route:</strong> {selectedRouteName}
-                        </p>
-
+                    <div className="text-right text-[11px] text-[#6b7280] flex flex-col gap-1 shrink-0 max-w-[200px]">
+                        <p><strong className="text-[#4b5563]">Document Ref:</strong> {uniqueCode}</p>
+                        <p><strong className="text-[#4b5563]">Generated:</strong> <span data-generated-time>{new Date().toLocaleString("en-GB")}</span></p>
+                        <p><strong className="text-[#4b5563]">Route:</strong> {selectedRouteName}</p>
                     </div>
 
                 </div>
 
-                {/* --- PDF COMMISSION SETTINGS --- */}
-                <div className="mb-5 border border-[#bbf7d0] bg-[#f0fdf4] p-4">
+                {/* --- APPLIED COMMISSION RATES --- */}
+                <div className="mb-4 border border-[#bbf7d0] bg-[#f0fdf4] p-3">
 
-                    <h3 className="text-[16px] font-bold text-[#166534] mb-3">
-                        Applied Commission Rates
-                    </h3>
+                    <h3 className="text-[14px] font-bold text-[#166534] mb-2">Applied Commission Rates</h3>
 
-                    <div className="grid grid-cols-3 gap-4 text-[15px]">
+                    <div className="grid grid-cols-3 gap-2 text-[12px]">
 
                         <div>
                             Minimum Best:
-                            <strong className="ml-2">{rates.basePercentage}%</strong>
+                            <strong className="ml-1">{rates.basePercentage}%</strong>
                         </div>
 
                         <div>
                             Base Rate:
-                            <strong className="ml-2">Rs. {formatNumber(rates.baseRate)}/kg</strong>
+                            <strong className="ml-1">Rs. {formatNumber(rates.baseRate)}/kg</strong>
                         </div>
 
                         <div>
                             Increment per 1%:
-                            <strong className="ml-2">Rs. {formatNumber(rates.incrementRate)}</strong>
+                            <strong className="ml-1">Rs. {formatNumber(rates.incrementRate)}</strong>
                         </div>
 
                     </div>
@@ -1149,11 +1033,20 @@ export default function GreenLeafMonthlyCommission() {
                 </div>
 
                 {/* --- PDF MONTHLY COMMISSION SUMMARY --- */}
-                <table className="w-full border-collapse text-[15px] text-center">
+                <table className="w-full table-fixed border-collapse text-[12px] text-center" style={{ width: "100%" }}>
+
+                    <colgroup>
+                        <col style={{ width: "22%" }} />
+                        <col style={{ width: "15%" }} />
+                        <col style={{ width: "9%" }} />
+                        <col style={{ width: "10%" }} />
+                        <col style={{ width: "14%" }} />
+                        <col style={{ width: "11%" }} />
+                        <col style={{ width: "19%" }} />
+                    </colgroup>
 
                     <thead>
-
-                        <tr className="bg-[#1B6A31] text-[#ffffff]">
+                        <tr className="bg-[#1B6A31] text-[#ffffff] text-[12px]">
 
                             <th className={`${pdfCellClass} text-left`}>Route</th>
                             <th className={pdfCellClass}>Total Green Leaf (KG)</th>
@@ -1164,35 +1057,28 @@ export default function GreenLeafMonthlyCommission() {
                             <th className={pdfCellClass}>Commission (Rs.)</th>
 
                         </tr>
-
                     </thead>
 
                     <tbody>
 
                         {routeSummary.map((route, index) => (
+                            <tr key={route.routeKey} style={{ backgroundColor: index % 2 === 0 ? "#ffffff" : "#f9fafb" }}>
 
-                            <tr
-                                key={route.routeKey}
-                                style={{ backgroundColor: index % 2 === 0 ? "#ffffff" : "#f9fafb" }}
-                            >
-
-                                <td className={`${pdfCellClass} text-left font-bold`}>
+                                <td className={`${pdfCellClass} text-left font-bold text-[11.5px]`}>
                                     {route.routeName}
                                 </td>
 
-                                <td className={`${pdfCellClass} font-semibold`}>
+                                <td className={`${pdfCellClass} font-semibold tabular-nums`}>
                                     {formatNumber(route.totalKg)}
                                 </td>
 
-                                <td className={pdfCellClass}>
-                                    {route.totalDays}
-                                </td>
+                                <td className={pdfCellClass}>{route.totalDays}</td>
 
                                 <td className={`${pdfCellClass} font-bold text-[#166534]`}>
                                     {route.eligibleDays}
                                 </td>
 
-                                <td className={pdfCellClass}>
+                                <td className={`${pdfCellClass} tabular-nums`}>
                                     {formatNumber(route.eligibleKg)}
                                 </td>
 
@@ -1200,46 +1086,37 @@ export default function GreenLeafMonthlyCommission() {
                                     {route.pendingRecords}
                                 </td>
 
-                                <td className={`${pdfCellClass} font-bold text-[#166534] bg-[#f0fdf4]`}>
+                                <td className={`${pdfCellClass} font-bold text-[#166534] bg-[#f0fdf4] tabular-nums`}>
                                     {formatNumber(route.totalCommission)}
                                 </td>
 
                             </tr>
-
                         ))}
 
                     </tbody>
 
-                    {/* PDF GRAND TOTAL */}
+                    {/* --- GRAND TOTAL --- */}
                     <tfoot>
-
                         <tr className="bg-[#dcfce7] text-[#14532d] font-bold">
 
                             <td className={`${pdfCellClass} text-left`}>GRAND TOTAL</td>
-
-                            <td className={pdfCellClass}>{formatNumber(totals.totalKg)}</td>
-
+                            <td className={`${pdfCellClass} tabular-nums`}>{formatNumber(totals.totalKg)}</td>
                             <td className={pdfCellClass}>-</td>
-
                             <td className={pdfCellClass}>-</td>
-
-                            <td className={pdfCellClass}>{formatNumber(totals.eligibleKg)}</td>
-
+                            <td className={`${pdfCellClass} tabular-nums`}>{formatNumber(totals.eligibleKg)}</td>
                             <td className={pdfCellClass}>{totals.pendingRecords}</td>
 
-                            <td className={`${pdfCellClass} bg-[#1B6A31] text-[#ffffff] text-[16px]`}>
+                            <td className={`${pdfCellClass} bg-[#1B6A31] text-[#ffffff] text-[12px] tabular-nums`}>
                                 Rs. {formatNumber(totals.totalCommission)}
                             </td>
 
                         </tr>
-
                     </tfoot>
 
                 </table>
 
-                {/* --- PDF REPORT NOTE --- */}
-                <div className="mt-4 text-[13px] text-[#4b5563]">
-
+                {/* --- REPORT NOTE --- */}
+                <div className="mt-3 text-[11px] text-[#4b5563]">
                     <p>
                         Commission is calculated using individual daily factory sample Best percentages and green leaf quantities.
                     </p>
@@ -1249,25 +1126,24 @@ export default function GreenLeafMonthlyCommission() {
                             Note: {totals.pendingRecords} pending record(s) are excluded from the commission calculation.
                         </p>
                     )}
-
                 </div>
 
-                {/* --- PDF FOOTER --- */}
-                <div className="mt-12 pt-4 border-t border-[#d1d5db] flex justify-between">
+                {/* --- REPORT SIGNATURE SECTION --- */}
+                <div className="mt-10 pt-4 border-t border-[#d1d5db] grid grid-cols-3 gap-8">
 
-                    <div className="text-[14px]">
+                    <div className="text-[12px]">
                         <p className="font-semibold text-[#4b5563]">Generated By:</p>
                         <p className="font-bold mt-1">{currentUsername}</p>
                         <p className="text-[#6b7280]">{userRole}</p>
                     </div>
 
-                    <div className="text-center text-[14px] pt-4">
-                        <div className="w-[180px] border-t border-[#6b7280] mb-2" />
+                    <div className="text-center text-[12px] pt-5">
+                        <div className="w-full border-t border-[#6b7280] mb-2" />
                         <p>Checked By</p>
                     </div>
 
-                    <div className="text-center text-[14px] pt-4">
-                        <div className="w-[180px] border-t border-[#6b7280] mb-2" />
+                    <div className="text-center text-[12px] pt-5">
+                        <div className="w-full border-t border-[#6b7280] mb-2" />
                         <p>Approved By</p>
                     </div>
 
