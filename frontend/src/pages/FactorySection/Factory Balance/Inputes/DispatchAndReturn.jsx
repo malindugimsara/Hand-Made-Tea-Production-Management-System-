@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import toast from 'react-hot-toast';
-import { Save, Trash2, Package, RefreshCcw, ListChecks, PlusCircle, Truck, Store, Tag, FileUp, Loader2 } from 'lucide-react';
+import { Save, Trash2, Package, RefreshCcw, ListChecks, PlusCircle, Truck, Store, Tag, FileUp, Loader2, Pencil, X, Calendar } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 
 // --- Shared Input Styles ---
@@ -141,6 +141,8 @@ export default function DispatchAndReturn() {
   const [isUploadingPdf, setIsUploadingPdf] = useState(false);
   const [records, setRecords] = useState([]);
   const [pendingRecords, setPendingRecords] = useState([]);
+  const [editingQueueIndex, setEditingQueueIndex] = useState(null);
+  const [editDraft, setEditDraft] = useState(null);
   const fileInputRef = useRef(null);
 
   const [isDarkMode, setIsDarkMode] = useState(() => {
@@ -372,13 +374,15 @@ export default function DispatchAndReturn() {
 
         // Map packing data to the correct date
         if (!packingDataByDate[finalDate]) {
-            packingDataByDate[finalDate] = { agSuper: 0, aGroup: 0 };
+            packingDataByDate[finalDate] = { agSuper: 0, aGroup: 0, sampleBags: 0 };
         }
         if (sellingRemark === "SUPER") {
             packingDataByDate[finalDate].agSuper += totalPacks;
         } else if (sellingRemark === "ATHUKORALA GROUP") {
             packingDataByDate[finalDate].aGroup += totalPacks;
         }
+        // 1 sample bag used per invoice table row
+        packingDataByDate[finalDate].sampleBags += currentFileDispatches.length;
 
         if (currentFileDispatches.length > 0) {
             if (!groupedDataByDate[finalDate]) {
@@ -413,9 +417,10 @@ export default function DispatchAndReturn() {
         datesFound.forEach(dateStr => {
             const dispatchesForDate = groupedDataByDate[dateStr];
             const existingRecord = records.find(r => r.date.split('T')[0] === dateStr);
-            const mergedDispatches = [...(existingRecord?.dispatches || []), ...dispatchesForDate];
-            const mergedLocalSales = existingRecord?.localSales?.length ? existingRecord.localSales : [{ teaType: '', weight: '' }];
-            const mergedReturns = existingRecord?.returns?.length ? existingRecord.returns : [{ teaType: '', amount: '' }];
+            const dbDispatches = (existingRecord?.dispatches || []).map(d => ({ ...d, _fromDb: true }));
+            const mergedDispatches = [...dbDispatches, ...dispatchesForDate];
+            const mergedLocalSales = existingRecord?.localSales?.length ? existingRecord.localSales.map(l => ({ ...l, _fromDb: true })) : [{ teaType: '', weight: '' }];
+            const mergedReturns = existingRecord?.returns?.length ? existingRecord.returns.map(r => ({ ...r, _fromDb: true })) : [{ teaType: '', amount: '' }];
 
             const tDisp = mergedDispatches.reduce((sum, item) => sum + (Number(item.weight) || 0), 0);
             const tLocSale = mergedLocalSales.reduce((sum, item) => sum + (Number(item.weight) || 0), 0);
@@ -433,6 +438,7 @@ export default function DispatchAndReturn() {
               greenLeafToday: existingRecord ? (existingRecord.greenLeaf?.today || existingRecord.greenLeafToday || 0) : 0, 
               agSuperReceived: packingDataByDate[dateStr]?.agSuper || 0,
               aGroupReceived: packingDataByDate[dateStr]?.aGroup || 0,
+              sampleBagsUsed: packingDataByDate[dateStr]?.sampleBags || 0,
             });
         });
 
@@ -464,6 +470,7 @@ export default function DispatchAndReturn() {
     const existingRecord = records.find(r => r.date.split('T')[0] === dateStr);
     const agSuperAdd = packingData?.agSuper || 0;
     const aGroupAdd = packingData?.aGroup || 0;
+    const sampleBagsAdd = packingData?.sampleBags || 0;
 
     setPendingRecords(prev => {
       const existingIndex = prev.findIndex(r => r.date === dateStr);
@@ -482,12 +489,14 @@ export default function DispatchAndReturn() {
           calculatedTotalOut: tDisp + (target.totalLocalSale || 0),
           agSuperReceived: (target.agSuperReceived || 0) + agSuperAdd,
           aGroupReceived: (target.aGroupReceived || 0) + aGroupAdd,
+          sampleBagsUsed: (target.sampleBagsUsed || 0) + sampleBagsAdd,
         };
         return updated;
       }
 
       // Date not in queue -> Create new queue item
-      const mergedDispatches = [...(existingRecord?.dispatches || []), ...dispatches];
+      const dbDispatches = (existingRecord?.dispatches || []).map(d => ({ ...d, _fromDb: true }));
+      const mergedDispatches = [...dbDispatches, ...dispatches];
       const tDisp = mergedDispatches.reduce((sum, item) => sum + (Number(item.weight) || 0), 0);
 
       const newRecord = {
@@ -502,6 +511,7 @@ export default function DispatchAndReturn() {
         greenLeafToday: existingRecord ? (existingRecord.greenLeaf?.today || existingRecord.greenLeafToday || 0) : 0,
         agSuperReceived: agSuperAdd,
         aGroupReceived: aGroupAdd,
+        sampleBagsUsed: sampleBagsAdd,
       };
 
       return [...prev, newRecord];
@@ -558,9 +568,13 @@ export default function DispatchAndReturn() {
     const validNewLocalSales = formData.localSales.filter(l => Number(l.weight) > 0 || l.teaType);
     const validNewReturns = formData.returns.filter(r => Number(r.amount) > 0 || r.teaType);
 
-    const mergedDispatches = [...(existingRecord?.dispatches || []), ...validNewDispatches];
-    const mergedLocalSales = [...(existingRecord?.localSales || []), ...validNewLocalSales];
-    const mergedReturns = [...(existingRecord?.returns || []), ...validNewReturns];
+    const dbDispatches = (existingRecord?.dispatches || []).map(d => ({ ...d, _fromDb: true }));
+    const dbLocalSales = (existingRecord?.localSales || []).map(l => ({ ...l, _fromDb: true }));
+    const dbReturns = (existingRecord?.returns || []).map(r => ({ ...r, _fromDb: true }));
+
+    const mergedDispatches = [...dbDispatches, ...validNewDispatches];
+    const mergedLocalSales = [...dbLocalSales, ...validNewLocalSales];
+    const mergedReturns = [...dbReturns, ...validNewReturns];
 
     const newTotalDispatch = mergedDispatches.reduce((sum, item) => sum + (Number(item.weight) || 0), 0);
     const newTotalLocalSale = mergedLocalSales.reduce((sum, item) => sum + (Number(item.weight) || 0), 0);
@@ -571,6 +585,7 @@ export default function DispatchAndReturn() {
     const packsCount = Number(formData.totalPacks) || 0;
     const agSuperPacks = formData.sellingRemark === "SUPER" ? packsCount : 0;
     const aGroupPacks = formData.sellingRemark === "ATHUKORALA GROUP" ? packsCount : 0;
+    const manualSampleBags = validNewDispatches.length;
 
     const newRecord = {
       ...formData,
@@ -585,7 +600,8 @@ export default function DispatchAndReturn() {
       calculatedTotalOut: newCalculatedTotalOut,
       greenLeafToday: existingRecord ? (existingRecord.greenLeaf?.today || existingRecord.greenLeafToday || 0) : 0,    
       agSuperReceived: agSuperPacks,
-      aGroupReceived: aGroupPacks
+      aGroupReceived: aGroupPacks,
+      sampleBagsUsed: manualSampleBags
     };
 
     setPendingRecords([...pendingRecords, newRecord]);
@@ -599,6 +615,154 @@ export default function DispatchAndReturn() {
 
   const handleRemoveFromList = (indexToRemove) => {
     setPendingRecords(pendingRecords.filter((_, index) => index !== indexToRemove));
+    if (editingQueueIndex === indexToRemove) {
+      setEditingQueueIndex(null);
+      setEditDraft(null);
+    } else if (editingQueueIndex !== null && editingQueueIndex > indexToRemove) {
+      setEditingQueueIndex(editingQueueIndex - 1);
+    }
+  };
+
+  // --- QUEUE RECORD EDITING HELPERS (for PDF-uploaded or queued entries before saving) ---
+  const recalculateQueueTotals = (draft) => {
+    const tDisp = (draft.dispatches || []).reduce((sum, item) => sum + (Number(item.weight) || 0), 0);
+    const tLocSale = (draft.localSales || []).reduce((sum, item) => sum + (Number(item.weight) || 0), 0);
+    const tRet = (draft.returns || []).reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
+    return {
+      ...draft,
+      totalDispatch: tDisp,
+      totalLocalSale: tLocSale,
+      totalReturn: tRet,
+      calculatedTotalOut: tDisp + tLocSale,
+    };
+  };
+
+  const applyQueueDateSwitch = (record, newDate) => {
+    const existingRecord = records.find(r => r.date.split('T')[0] === newDate);
+    const ownDispatches = (record.dispatches || []).filter(d => !d._fromDb);
+    const dbDispatches = (existingRecord?.dispatches || []).map(d => ({ ...d, _fromDb: true }));
+    const nextDispatches = [...dbDispatches, ...ownDispatches];
+
+    const ownLocalSales = (record.localSales || []).filter(l => !l._fromDb);
+    const dbLocalSales = (existingRecord?.localSales || []).map(l => ({ ...l, _fromDb: true }));
+    const nextLocalSales = [...dbLocalSales, ...ownLocalSales];
+
+    const ownReturns = (record.returns || []).filter(r => !r._fromDb);
+    const dbReturns = (existingRecord?.returns || []).map(r => ({ ...r, _fromDb: true }));
+    const nextReturns = [...dbReturns, ...ownReturns];
+
+    return recalculateQueueTotals({
+      ...record,
+      date: newDate,
+      dispatches: nextDispatches.length ? nextDispatches : [{ invoiceNo: '', teaType: '', weight: '' }],
+      localSales: nextLocalSales.length ? nextLocalSales : [{ teaType: '', weight: '' }],
+      returns: nextReturns.length ? nextReturns : [{ teaType: '', amount: '' }],
+      estateLeafToday: existingRecord?.greenLeaf?.estateLeaf?.today ?? record.estateLeafToday ?? 0,
+      broughtLeafToday: existingRecord?.greenLeaf?.broughtLeaf?.today ?? record.broughtLeafToday ?? 0,
+      greenLeafToday: existingRecord ? (existingRecord.greenLeaf?.today || existingRecord.greenLeafToday || 0) : 0,
+    });
+  };
+
+  const handleQueueQuickDateChange = (indexToUpdate, newDate) => {
+    if (!newDate) return;
+    if (pendingRecords.some((r, idx) => idx !== indexToUpdate && r.date === newDate)) {
+      toast.error(`A record for ${newDate} is already in the queue!`);
+      return;
+    }
+    setPendingRecords(prev =>
+      prev.map((rec, idx) => (idx === indexToUpdate ? applyQueueDateSwitch(rec, newDate) : rec))
+    );
+    toast.success(`Updated date to ${newDate}`);
+  };
+
+  const openQueueEditor = (index) => {
+    const rec = pendingRecords[index];
+    setEditingQueueIndex(index);
+    setEditDraft({
+      ...rec,
+      dispatches: (rec.dispatches || []).length
+        ? rec.dispatches.map(d => ({ ...d }))
+        : [{ invoiceNo: '', teaType: '', weight: '' }],
+      localSales: (rec.localSales || []).length
+        ? rec.localSales.map(l => ({ ...l }))
+        : [{ teaType: '', weight: '' }],
+      returns: (rec.returns || []).length
+        ? rec.returns.map(r => ({ ...r }))
+        : [{ teaType: '', amount: '' }],
+      agSuperReceived: rec.agSuperReceived || 0,
+      aGroupReceived: rec.aGroupReceived || 0,
+      sampleBagsUsed: rec.sampleBagsUsed || 0,
+    });
+  };
+
+  const handleEditDraftDateChange = (newDate) => {
+    if (!editDraft || !newDate) {
+      setEditDraft(prev => (prev ? { ...prev, date: newDate } : prev));
+      return;
+    }
+    setEditDraft(prev => applyQueueDateSwitch(prev, newDate));
+  };
+
+  const handleEditDraftArrayChange = (category, idx, field, value) => {
+    setEditDraft(prev => {
+      const updated = prev[category].map((item, i) => (i === idx ? { ...item, [field]: value } : item));
+      return recalculateQueueTotals({ ...prev, [category]: updated });
+    });
+  };
+
+  const handleAddEditDraftRow = (category, defaultObj) => {
+    setEditDraft(prev => {
+      const next = {
+        ...prev,
+        [category]: [...prev[category], defaultObj],
+        ...(category === 'dispatches' ? { sampleBagsUsed: (Number(prev.sampleBagsUsed) || 0) + 1 } : {}),
+      };
+      return recalculateQueueTotals(next);
+    });
+  };
+
+  const handleRemoveEditDraftRow = (category, idx) => {
+    setEditDraft(prev => {
+      const removedItem = prev[category][idx];
+      const remaining = prev[category].filter((_, i) => i !== idx);
+      const nextSample =
+        category === 'dispatches' && !removedItem?._fromDb
+          ? Math.max(0, (Number(prev.sampleBagsUsed) || 0) - 1)
+          : prev.sampleBagsUsed;
+      return recalculateQueueTotals({
+        ...prev,
+        [category]: remaining,
+        sampleBagsUsed: nextSample,
+      });
+    });
+  };
+
+  const handleSaveQueueEdit = (e) => {
+    e.preventDefault();
+    if (!editDraft) return;
+    if (!editDraft.date) {
+      toast.error("Please select a valid date.");
+      return;
+    }
+    if (pendingRecords.some((r, idx) => idx !== editingQueueIndex && r.date === editDraft.date)) {
+      toast.error(`A record for ${editDraft.date} is already in the queue!`);
+      return;
+    }
+
+    const cleanedDraft = recalculateQueueTotals({
+      ...editDraft,
+      dispatches: editDraft.dispatches.length ? editDraft.dispatches : [{ invoiceNo: '', teaType: '', weight: '' }],
+      localSales: editDraft.localSales.length ? editDraft.localSales : [{ teaType: '', weight: '' }],
+      returns: editDraft.returns.length ? editDraft.returns : [{ teaType: '', amount: '' }],
+      agSuperReceived: Number(editDraft.agSuperReceived) || 0,
+      aGroupReceived: Number(editDraft.aGroupReceived) || 0,
+      sampleBagsUsed: Number(editDraft.sampleBagsUsed) || 0,
+    });
+
+    setPendingRecords(prev => prev.map((rec, idx) => (idx === editingQueueIndex ? cleanedDraft : rec)));
+    setEditingQueueIndex(null);
+    setEditDraft(null);
+    toast.success("Queue record updated! Click Save Records when ready.");
   };
 
   const handleSaveAll = async () => {
@@ -654,12 +818,13 @@ export default function DispatchAndReturn() {
         }
 
        // --- 2. SAVE FACTORY PACKING DATA ---
-        if (record.agSuperReceived > 0 || record.aGroupReceived > 0) {
+        const sampleBagsToUse = record.sampleBagsUsed || 0;
+        if (record.agSuperReceived > 0 || record.aGroupReceived > 0 || sampleBagsToUse > 0) {
             const packingPayload = {
                 date: record.date,
-                agSuper: { used: record.agSuperReceived },
-                aGroup: { used: record.aGroupReceived },
-                sampleBags: { used: (record.agSuperReceived || 0) + (record.aGroupReceived || 0) },
+                agSuper: { used: record.agSuperReceived || 0 },
+                aGroup: { used: record.aGroupReceived || 0 },
+                sampleBags: { used: sampleBagsToUse },
                 isDispatchUpdate: true
             };
 
@@ -1060,15 +1225,39 @@ export default function DispatchAndReturn() {
                     {pendingRecords.map((item, index) => (
                       <div key={index} className="bg-white dark:bg-gray-800 p-4 border border-gray-200 dark:border-gray-700 rounded-2xl shadow-sm relative group transition-colors">
                         
-                        <button 
-                          onClick={() => handleRemoveFromList(index)} 
-                          className="absolute top-3 right-3 text-gray-400 hover:text-red-500 bg-white dark:bg-gray-700 p-1.5 rounded-md border border-gray-100 dark:border-gray-600 transition-colors z-10"
-                        >
-                          <Trash2 size={16} />
-                        </button>
+                        <div className="flex items-center justify-between gap-2 mb-3">
+                          <div className="flex items-center gap-1.5 bg-teal-50/70 dark:bg-teal-900/20 border border-teal-200 dark:border-teal-800/50 rounded-lg px-2 py-1">
+                            <Calendar size={13} className="text-teal-600 dark:text-teal-400 shrink-0" />
+                            <input
+                              type="date"
+                              value={item.date}
+                              onChange={(e) => handleQueueQuickDateChange(index, e.target.value)}
+                              className="bg-transparent text-xs font-bold text-gray-700 dark:text-gray-200 focus:outline-none cursor-pointer"
+                              title="Edit record date"
+                            />
+                          </div>
 
-                        <div className="flex flex-col gap-3 pr-8">
-                          <span className="text-xs font-bold text-gray-400 dark:text-gray-500 uppercase">{item.date}</span>
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => openQueueEditor(index)}
+                              className="flex items-center gap-1 px-2.5 py-1 text-xs font-bold text-teal-700 dark:text-teal-300 bg-teal-50 dark:bg-teal-900/30 hover:bg-teal-100 dark:hover:bg-teal-900/50 border border-teal-200 dark:border-teal-800/50 rounded-lg transition-colors"
+                              title="Edit queued data before saving"
+                            >
+                              <Pencil size={12} /> Edit
+                            </button>
+                            <button 
+                              type="button"
+                              onClick={() => handleRemoveFromList(index)} 
+                              className="text-gray-400 hover:text-red-500 bg-white dark:bg-gray-700 p-1.5 rounded-lg border border-gray-100 dark:border-gray-600 transition-colors"
+                              title="Remove from queue"
+                            >
+                              <Trash2 size={14} />
+                            </button>
+                          </div>
+                        </div>
+
+                        <div className="flex flex-col gap-3">
                           
                           <div className="text-xs font-medium text-gray-600 dark:text-gray-300 space-y-2 mb-1">
                             
@@ -1109,6 +1298,27 @@ export default function DispatchAndReturn() {
                             <span>Total Out:</span><span>{item.calculatedTotalOut.toFixed(2)} kg</span>
                           </div>
                           
+                          {/* Packing Bags Summary */}
+                          {(item.agSuperReceived > 0 || item.aGroupReceived > 0 || item.sampleBagsUsed > 0) && (
+                            <div className="flex flex-wrap gap-1.5 text-[10px] font-bold">
+                              {item.agSuperReceived > 0 && (
+                                <span className="px-2 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-900/20 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/40">
+                                  AG Super: {item.agSuperReceived}
+                                </span>
+                              )}
+                              {item.aGroupReceived > 0 && (
+                                <span className="px-2 py-0.5 rounded-md bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800/40">
+                                  A Group: {item.aGroupReceived}
+                                </span>
+                              )}
+                              {item.sampleBagsUsed > 0 && (
+                                <span className="px-2 py-0.5 rounded-md bg-indigo-50 dark:bg-indigo-900/20 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800/40">
+                                  Sample Bags: {item.sampleBagsUsed}
+                                </span>
+                              )}
+                            </div>
+                          )}
+
                           {/* Returns Summary */}
                           {item.totalReturn > 0 && (
                             <div className="flex flex-col bg-blue-50/50 dark:bg-blue-900/20 p-2 rounded-lg border border-blue-100 dark:border-blue-800/50">
@@ -1150,6 +1360,273 @@ export default function DispatchAndReturn() {
 
         </div>
       </div>
+
+      {/* EDIT QUEUE RECORD MODAL */}
+      {editDraft && editingQueueIndex !== null && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
+          <div className="bg-white dark:bg-gray-800 w-full max-w-3xl max-h-[90vh] rounded-3xl shadow-2xl border border-gray-200 dark:border-gray-700 flex flex-col overflow-hidden">
+            <div className="flex items-center justify-between px-6 py-4 border-b border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/90">
+              <div className="flex items-center gap-2.5">
+                <div className="p-2 rounded-xl bg-teal-100 dark:bg-teal-900/40 text-teal-700 dark:text-teal-300">
+                  <Pencil size={18} />
+                </div>
+                <div>
+                  <h3 className="text-lg font-black text-gray-800 dark:text-gray-100">Edit Queued Dispatch Data</h3>
+                  <p className="text-xs font-medium text-gray-500 dark:text-gray-400">Modify date, invoices, tea types, weights, or packing bags before saving.</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => { setEditingQueueIndex(null); setEditDraft(null); }}
+                className="p-2 rounded-xl text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 hover:bg-gray-200/60 dark:hover:bg-gray-700 transition-colors"
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveQueueEdit} className="flex-1 overflow-y-auto p-6 space-y-6">
+              <datalist id="queue-edit-tea-types">
+                {teaTypeOptions.map(opt => <option key={opt} value={opt} />)}
+              </datalist>
+              {/* Record Date & Packing Bags */}
+              <div className="grid grid-cols-1 sm:grid-cols-4 gap-4 bg-gray-50 dark:bg-gray-900/40 p-4 rounded-2xl border border-gray-200 dark:border-gray-700">
+                <div>
+                  <label className="block text-[10px] font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-1.5">Record Date</label>
+                  <input
+                    type="date"
+                    value={editDraft.date}
+                    onChange={(e) => handleEditDraftDateChange(e.target.value)}
+                    required
+                    className="w-full p-2.5 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl font-bold text-sm text-gray-700 dark:text-gray-200"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider mb-1.5">AG Super Bags</label>
+                  <input
+                    type="number"
+                    min="0"
+                    value={editDraft.agSuperReceived}
+                    onChange={(e) => setEditDraft(prev => ({ ...prev, agSuperReceived: e.target.value }))}
+                    onWheel={(e) => e.target.blur()}
+                    className="w-full p-2.5 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl font-bold text-sm text-gray-700 dark:text-gray-200"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold text-blue-600 dark:text-blue-400 uppercase tracking-wider mb-1.5">A Group Bags</label>
+                  <input
+                    type="number"
+                    min="0"
+                    value={editDraft.aGroupReceived}
+                    onChange={(e) => setEditDraft(prev => ({ ...prev, aGroupReceived: e.target.value }))}
+                    onWheel={(e) => e.target.blur()}
+                    className="w-full p-2.5 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl font-bold text-sm text-gray-700 dark:text-gray-200"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold text-indigo-600 dark:text-indigo-400 uppercase tracking-wider mb-1.5">Sample Bags</label>
+                  <input
+                    type="number"
+                    min="0"
+                    value={editDraft.sampleBagsUsed}
+                    onChange={(e) => setEditDraft(prev => ({ ...prev, sampleBagsUsed: e.target.value }))}
+                    onWheel={(e) => e.target.blur()}
+                    className="w-full p-2.5 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl font-bold text-sm text-gray-700 dark:text-gray-200"
+                  />
+                </div>
+              </div>
+
+              {/* Dispatches */}
+              <div className="bg-teal-50/40 dark:bg-teal-900/10 border border-teal-100 dark:border-teal-800/40 rounded-2xl p-4 space-y-3">
+                <div className="flex items-center justify-between">
+                  <h4 className="text-sm font-black text-[#0f766e] dark:text-teal-400 flex items-center gap-2">
+                    <Truck size={16} /> Dispatches ({(editDraft.totalDispatch || 0).toFixed(2)} kg)
+                  </h4>
+                  <button
+                    type="button"
+                    onClick={() => handleAddEditDraftRow('dispatches', { invoiceNo: '', teaType: '', weight: '' })}
+                    className="text-xs font-bold text-teal-700 dark:text-teal-300 flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white dark:bg-gray-800 border border-teal-200 dark:border-teal-700 hover:bg-teal-50"
+                  >
+                    <PlusCircle size={13} /> Add Row
+                  </button>
+                </div>
+
+                {editDraft.dispatches.map((d, idx) => (
+                  <div key={idx} className="grid grid-cols-12 gap-2 items-center bg-white dark:bg-gray-800 p-2.5 rounded-xl border border-gray-200 dark:border-gray-700">
+                    <div className="col-span-3">
+                      <input
+                        type="text"
+                        value={d.invoiceNo || ''}
+                        onChange={(e) => handleEditDraftArrayChange('dispatches', idx, 'invoiceNo', e.target.value)}
+                        placeholder="Invoice No"
+                        className="w-full p-2 text-xs font-bold bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-lg text-gray-700 dark:text-gray-200"
+                      />
+                    </div>
+                    <div className="col-span-5">
+                      <input
+                        type="text"
+                        list="queue-edit-tea-types"
+                        value={d.teaType || ''}
+                        onChange={(e) => handleEditDraftArrayChange('dispatches', idx, 'teaType', e.target.value)}
+                        placeholder="Tea Type"
+                        className="w-full p-2 text-xs font-bold bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-lg text-gray-700 dark:text-gray-200"
+                      />
+                    </div>
+                    <div className="col-span-3">
+                      <input
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        value={d.weight ?? ''}
+                        onChange={(e) => handleEditDraftArrayChange('dispatches', idx, 'weight', e.target.value)}
+                        onWheel={(e) => e.target.blur()}
+                        placeholder="Weight kg"
+                        className="w-full p-2 text-xs font-bold bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-lg text-gray-700 dark:text-gray-200"
+                      />
+                    </div>
+                    <div className="col-span-1 flex justify-center">
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveEditDraftRow('dispatches', idx)}
+                        className="p-1.5 text-red-400 hover:text-red-600 rounded-lg hover:bg-red-50 dark:hover:bg-red-900/20"
+                        title="Remove row"
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {/* Local Sales */}
+              <div className="bg-orange-50/40 dark:bg-orange-900/10 border border-orange-100 dark:border-orange-800/40 rounded-2xl p-4 space-y-3">
+                <div className="flex items-center justify-between">
+                  <h4 className="text-sm font-black text-[#b45309] dark:text-orange-400 flex items-center gap-2">
+                    <Store size={16} /> Local Sales ({(editDraft.totalLocalSale || 0).toFixed(2)} kg)
+                  </h4>
+                  <button
+                    type="button"
+                    onClick={() => handleAddEditDraftRow('localSales', { teaType: '', weight: '' })}
+                    className="text-xs font-bold text-orange-700 dark:text-orange-300 flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white dark:bg-gray-800 border border-orange-200 dark:border-orange-700 hover:bg-orange-50"
+                  >
+                    <PlusCircle size={13} /> Add Row
+                  </button>
+                </div>
+
+                {editDraft.localSales.map((l, idx) => (
+                  <div key={idx} className="grid grid-cols-12 gap-2 items-center bg-white dark:bg-gray-800 p-2.5 rounded-xl border border-gray-200 dark:border-gray-700">
+                    <div className="col-span-7">
+                      <input
+                        type="text"
+                        list="queue-edit-tea-types"
+                        value={l.teaType || ''}
+                        onChange={(e) => handleEditDraftArrayChange('localSales', idx, 'teaType', e.target.value)}
+                        placeholder="Tea Type"
+                        className="w-full p-2 text-xs font-bold bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-lg text-gray-700 dark:text-gray-200"
+                      />
+                    </div>
+                    <div className="col-span-4">
+                      <input
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        value={l.weight ?? ''}
+                        onChange={(e) => handleEditDraftArrayChange('localSales', idx, 'weight', e.target.value)}
+                        onWheel={(e) => e.target.blur()}
+                        placeholder="Weight kg"
+                        className="w-full p-2 text-xs font-bold bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-lg text-gray-700 dark:text-gray-200"
+                      />
+                    </div>
+                    <div className="col-span-1 flex justify-center">
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveEditDraftRow('localSales', idx)}
+                        className="p-1.5 text-red-400 hover:text-red-600 rounded-lg hover:bg-red-50 dark:hover:bg-red-900/20"
+                        title="Remove row"
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {/* Returns */}
+              <div className="bg-blue-50/40 dark:bg-blue-900/10 border border-blue-100 dark:border-blue-800/40 rounded-2xl p-4 space-y-3">
+                <div className="flex items-center justify-between">
+                  <h4 className="text-sm font-black text-blue-800 dark:text-blue-400 flex items-center gap-2">
+                    <RefreshCcw size={16} /> Returns ({(editDraft.totalReturn || 0).toFixed(2)} kg)
+                  </h4>
+                  <button
+                    type="button"
+                    onClick={() => handleAddEditDraftRow('returns', { teaType: '', amount: '' })}
+                    className="text-xs font-bold text-blue-700 dark:text-blue-300 flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white dark:bg-gray-800 border border-blue-200 dark:border-blue-700 hover:bg-blue-50"
+                  >
+                    <PlusCircle size={13} /> Add Row
+                  </button>
+                </div>
+
+                {editDraft.returns.map((r, idx) => (
+                  <div key={idx} className="grid grid-cols-12 gap-2 items-center bg-white dark:bg-gray-800 p-2.5 rounded-xl border border-gray-200 dark:border-gray-700">
+                    <div className="col-span-7">
+                      <input
+                        type="text"
+                        list="queue-edit-tea-types"
+                        value={r.teaType || ''}
+                        onChange={(e) => handleEditDraftArrayChange('returns', idx, 'teaType', e.target.value)}
+                        placeholder="Tea Type"
+                        className="w-full p-2 text-xs font-bold bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-lg text-gray-700 dark:text-gray-200"
+                      />
+                    </div>
+                    <div className="col-span-4">
+                      <input
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        value={r.amount ?? ''}
+                        onChange={(e) => handleEditDraftArrayChange('returns', idx, 'amount', e.target.value)}
+                        onWheel={(e) => e.target.blur()}
+                        placeholder="Amount kg"
+                        className="w-full p-2 text-xs font-bold bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-lg text-gray-700 dark:text-gray-200"
+                      />
+                    </div>
+                    <div className="col-span-1 flex justify-center">
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveEditDraftRow('returns', idx)}
+                        className="p-1.5 text-red-400 hover:text-red-600 rounded-lg hover:bg-red-50 dark:hover:bg-red-900/20"
+                        title="Remove row"
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <div className="flex items-center justify-between pt-2 border-t border-gray-200 dark:border-gray-700">
+                <div className="text-sm font-black text-gray-700 dark:text-gray-200">
+                  Total Out: <span className="text-teal-700 dark:text-teal-400">{(editDraft.calculatedTotalOut || 0).toFixed(2)} kg</span>
+                </div>
+                <div className="flex items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() => { setEditingQueueIndex(null); setEditDraft(null); }}
+                    className="px-4 py-2.5 rounded-xl font-bold text-sm text-gray-600 dark:text-gray-300 bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    className="px-5 py-2.5 rounded-xl font-black text-sm text-white bg-gradient-to-br from-[#163d2e] via-[#0d5e4d] to-[#0f766e] hover:opacity-95 shadow-md flex items-center gap-2"
+                  >
+                    <Save size={16} /> Apply Changes
+                  </button>
+                </div>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

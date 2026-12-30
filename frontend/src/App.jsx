@@ -141,7 +141,13 @@ export default function App() {
   return (
     <ChristmasProvider>
       <BrowserRouter>
-        <Toaster position="top-center" />
+        <Toaster
+          position="top-center"
+          toastOptions={{
+            className:
+              '!bg-white dark:!bg-zinc-900 !text-gray-800 dark:!text-zinc-100 !border !border-gray-200 dark:!border-zinc-700 !shadow-lg !rounded-xl !font-semibold',
+          }}
+        />
         <SnowfallOverlay />
         <Analytics />
         <NotificationManager />

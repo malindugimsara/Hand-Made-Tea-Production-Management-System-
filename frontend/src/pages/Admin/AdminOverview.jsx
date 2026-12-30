@@ -27,9 +27,12 @@ import {
   Users,
   CheckCircle2,
   Loader2,
+  Sparkles,
+  Award,
 } from 'lucide-react';
 import api from '@/services/api';
 import AIReportAnalyzer from '@/components/AIReportAnalyzer';
+import { useChristmas } from '@/context/ChristmasContext';
 
 const fmtKg = (val) => `${Number(val || 0).toLocaleString(undefined, { maximumFractionDigits: 2 })} kg`;
 const fmtNum = (val) => Number(val || 0).toLocaleString(undefined, { maximumFractionDigits: 2 });
@@ -43,16 +46,25 @@ export default function AdminOverview() {
   });
   const [loading, setLoading] = useState(true);
   const [overview, setOverview] = useState(null);
+  const [yearReview, setYearReview] = useState(null);
+  const { newYearMode } = useChristmas();
 
   const fetchOverview = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await api.get(`/api/admin/overview?month=${encodeURIComponent(selectedMonth)}`);
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
+      const [ovRes, yrRes] = await Promise.all([
+        api.get(`/api/admin/overview?month=${encodeURIComponent(selectedMonth)}`),
+        api.get('/api/admin/year-in-review?year=2026').catch(() => null),
+      ]);
+      const data = await ovRes.json().catch(() => ({}));
+      if (!ovRes.ok) {
         throw new Error(data.message || 'Failed to load executive overview.');
       }
       setOverview(data);
+      if (yrRes && yrRes.ok) {
+        const yrData = await yrRes.json().catch(() => null);
+        setYearReview(yrData);
+      }
     } catch (error) {
       console.error('Executive overview fetch error:', error);
       toast.error(error.message || 'Could not load overview data.');
@@ -159,6 +171,132 @@ export default function AdminOverview() {
         </div>
       ) : (
         <>
+          {/* 2026 Year in Review Card */}
+          {yearReview && (
+            <div
+              className={`rounded-2xl p-5 border transition-all ${
+                newYearMode
+                  ? 'bg-gradient-to-r from-[#14532D] via-[#1B6A31] to-[#14532D] text-white border-[#EAB308]/80 shadow-lg xmas-gold-sparkle'
+                  : 'bg-gradient-to-r from-[#F0FAF2] via-[#FEFCE8]/70 to-[#F0FAF2] dark:from-emerald-950/40 dark:via-zinc-900 dark:to-emerald-950/30 border-[#8CC63F]/50 dark:border-emerald-800/50'
+              }`}
+            >
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+                <div className="flex items-center gap-2.5">
+                  <div
+                    className={`p-2 rounded-xl ${
+                      newYearMode
+                        ? 'bg-[#FACC15] text-[#14532D]'
+                        : 'bg-[#1B6A31] text-[#FEF08A]'
+                    }`}
+                  >
+                    <Award className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <h3
+                        className={`text-sm sm:text-base font-black ${
+                          newYearMode ? 'text-[#FEF08A]' : 'text-[#14532D] dark:text-green-400'
+                        }`}
+                      >
+                        2026 Year in Review
+                      </h3>
+                      <span
+                        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black uppercase ${
+                          newYearMode
+                            ? 'bg-[#FACC15] text-[#14532D]'
+                            : 'bg-[#FEF9C3] dark:bg-yellow-900/40 text-[#854D0E] dark:text-yellow-300 border border-[#EAB308]/50'
+                        }`}
+                      >
+                        <Sparkles className="w-3 h-3" /> Annual Snapshot
+                      </span>
+                    </div>
+                    <p
+                      className={`text-[11px] font-medium ${
+                        newYearMode ? 'text-emerald-100/90' : 'text-gray-600 dark:text-gray-400'
+                      }`}
+                    >
+                      Cumulative 2026 production, dispatches & sales totals ahead of 2027.
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                <div
+                  className={`p-3.5 rounded-xl border ${
+                    newYearMode
+                      ? 'bg-white/10 border-white/15'
+                      : 'bg-white/85 dark:bg-zinc-900/70 border-emerald-200/70 dark:border-zinc-800'
+                  }`}
+                >
+                  <p className={`text-[10px] font-bold uppercase tracking-wider ${newYearMode ? 'text-emerald-100' : 'text-gray-500 dark:text-gray-400'}`}>
+                    Total Tea Produced (2026)
+                  </p>
+                  <p className={`text-lg sm:text-xl font-black mt-0.5 ${newYearMode ? 'text-white' : 'text-[#14532D] dark:text-green-400'}`}>
+                    {fmtKg(yearReview.totalTeaProducedKg)}
+                  </p>
+                  <p className={`text-[11px] mt-1 ${newYearMode ? 'text-[#FEF08A]/90' : 'text-gray-500 dark:text-gray-400'}`}>
+                    H/T: {fmtNum(yearReview.handmadeMadeTeaKg)} kg · Factory: {fmtNum(yearReview.factoryMadeTeaKg)} kg
+                  </p>
+                </div>
+
+                <div
+                  className={`p-3.5 rounded-xl border ${
+                    newYearMode
+                      ? 'bg-white/10 border-white/15'
+                      : 'bg-white/85 dark:bg-zinc-900/70 border-emerald-200/70 dark:border-zinc-800'
+                  }`}
+                >
+                  <p className={`text-[10px] font-bold uppercase tracking-wider ${newYearMode ? 'text-emerald-100' : 'text-gray-500 dark:text-gray-400'}`}>
+                    Total Dispatched (2026)
+                  </p>
+                  <p className={`text-lg sm:text-xl font-black mt-0.5 ${newYearMode ? 'text-white' : 'text-[#14532D] dark:text-green-400'}`}>
+                    {fmtKg(yearReview.totalDispatchedKg)}
+                  </p>
+                  <p className={`text-[11px] mt-1 ${newYearMode ? 'text-[#FEF08A]/90' : 'text-gray-500 dark:text-gray-400'}`}>
+                    Factory: {fmtNum(yearReview.factoryDispatchedKg)} kg · Packing: {fmtNum(yearReview.packingTotalDispatchedKg)} kg
+                  </p>
+                </div>
+
+                <div
+                  className={`p-3.5 rounded-xl border ${
+                    newYearMode
+                      ? 'bg-white/10 border-white/15'
+                      : 'bg-white/85 dark:bg-zinc-900/70 border-emerald-200/70 dark:border-zinc-800'
+                  }`}
+                >
+                  <p className={`text-[10px] font-bold uppercase tracking-wider ${newYearMode ? 'text-emerald-100' : 'text-gray-500 dark:text-gray-400'}`}>
+                    Local Sale Net Sales (2026)
+                  </p>
+                  <p className={`text-lg sm:text-xl font-black mt-0.5 ${newYearMode ? 'text-white' : 'text-[#14532D] dark:text-green-400'}`}>
+                    {fmtKg(yearReview.localSaleNetKg)}
+                  </p>
+                  <p className={`text-[11px] mt-1 ${newYearMode ? 'text-[#FEF08A]/90' : 'text-gray-500 dark:text-gray-400'}`}>
+                    Factory Local/Gratis: {fmtNum(yearReview.factoryLocalSaleKg)} kg
+                  </p>
+                </div>
+
+                <div
+                  className={`p-3.5 rounded-xl border ${
+                    newYearMode
+                      ? 'bg-white/10 border-white/15'
+                      : 'bg-white/85 dark:bg-zinc-900/70 border-emerald-200/70 dark:border-zinc-800'
+                  }`}
+                >
+                  <p className={`text-[10px] font-bold uppercase tracking-wider ${newYearMode ? 'text-emerald-100' : 'text-gray-500 dark:text-gray-400'}`}>
+                    H/T Sales Revenue (2026)
+                  </p>
+                  <p className={`text-lg sm:text-xl font-black mt-0.5 ${newYearMode ? 'text-[#FACC15]' : 'text-[#854D0E] dark:text-yellow-400'}`}>
+                    LKR {fmtNum(yearReview.handmadeSalesLkr)}
+                  </p>
+                  <p className={`text-[11px] mt-1 ${newYearMode ? 'text-[#FEF08A]/90' : 'text-gray-500 dark:text-gray-400'}`}>
+                    {yearReview.handmadeBatches} H/T batches · {yearReview.factoryActiveDays} Factory days
+                  </p>
+                </div>
+              </div>
+            </div>
+          )}
+
           {/* Cross-Section Alerts Strip */}
           {alerts.length > 0 ? (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">

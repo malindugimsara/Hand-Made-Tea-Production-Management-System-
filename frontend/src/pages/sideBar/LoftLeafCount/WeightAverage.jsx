@@ -515,7 +515,7 @@ export default function WeightAverage() {
               className={`flex items-center gap-2 px-4 py-2 text-sm font-bold rounded-md transition-all duration-300 ${
                 viewMode === "simplified" 
                   ? "bg-white dark:bg-zinc-900 text-[#1B6A31] dark:text-green-500 shadow" 
-                  : "text-gray-500 hover:text-gray-700"
+                  : "text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200"
               }`}
             >
               <LayoutList size={16} /> Simplified
@@ -525,7 +525,7 @@ export default function WeightAverage() {
               className={`flex items-center gap-2 px-4 py-2 text-sm font-bold rounded-md transition-all duration-300 ${
                 viewMode === "detailed" 
                   ? "bg-white dark:bg-zinc-900 text-[#1B6A31] dark:text-green-500 shadow" 
-                  : "text-gray-500 hover:text-gray-700"
+                  : "text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200"
               }`}
             >
               <LayoutGrid size={16} /> Detailed

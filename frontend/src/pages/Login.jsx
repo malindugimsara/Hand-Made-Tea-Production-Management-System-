@@ -26,6 +26,8 @@ import {
   SantaHatBadge,
   SnowToggleButton,
 } from '@/components/christmas/ChristmasEffects';
+import { applyPreferredThemeOnLogin } from '@/components/DefaultThemeSelector';
+import NewYear2027Splash, { isJanuary2027LK } from '@/components/NewYear2027Splash';
 
 // ─────────────────────────────────────────────────────────────
 // SECTION ORDER & METADATA — Strict Green & Yellow Palette Only
@@ -211,7 +213,7 @@ function GreenYellowWaves() {
 export default function Login() {
   const location = useLocation();
   const navigate = useNavigate();
-  const { christmasMode } = useChristmas();
+  const { christmasMode, newYearMode, isSeasonalActive } = useChristmas();
 
   const savedUsername = localStorage.getItem('rememberedUsername') || '';
   const [username, setUsername] = useState(location.state?.username || savedUsername);
@@ -227,6 +229,12 @@ export default function Login() {
   const [allowedSystems, setAllowedSystems] = useState([]);
   const [selectedSystem, setSelectedSystem] = useState('handmade');
   const [loggedInUser, setLoggedInUser] = useState({ name: '', role: '' });
+  const [nySplashTarget, setNySplashTarget] = useState(null);
+  const [canShowNySplash, setCanShowNySplash] = useState(false);
+
+  useEffect(() => {
+    document.documentElement.classList.remove('dark');
+  }, []);
 
   useEffect(() => {
     if (location.state?.username) {
@@ -299,9 +307,19 @@ export default function Login() {
         localStorage.setItem('username', data.username);
         localStorage.setItem('allowedPaths', JSON.stringify(allowed));
         localStorage.setItem('allowedPages', JSON.stringify(data.allowedPages || []));
+        applyPreferredThemeOnLogin();
 
         const displayName = data.username || username.trim();
         setLoggedInUser({ name: displayName, role: userRole });
+
+        const isNyPreview = new URLSearchParams(location.search).get('previewNewYear') === '1';
+        const localSeenKey = `ums_ny2027_seen_${displayName.toLowerCase()}`;
+        const eligibleNySplash =
+          isNyPreview ||
+          (isJanuary2027LK() &&
+            !data.seenNewYear2027 &&
+            !localStorage.getItem(localSeenKey));
+        setCanShowNySplash(eligibleNySplash);
 
         if (christmasMode) {
           toast(`🎄 Merry Christmas ${displayName}!`, {
@@ -315,15 +333,44 @@ export default function Login() {
               boxShadow: '0 12px 28px -8px rgba(20, 83, 45, 0.45)',
             },
           });
+        } else if (newYearMode) {
+          toast(`🎉 Happy New Year 2027, ${displayName}!`, {
+            id: 'ny2027-welcome',
+            duration: 4500,
+            style: {
+              background: 'linear-gradient(90deg, #14532D 0%, #1B6A31 100%)',
+              color: '#FEF08A',
+              fontWeight: 700,
+              border: '1px solid rgba(250, 204, 21, 0.85)',
+              boxShadow: '0 12px 28px -8px rgba(20, 83, 45, 0.48)',
+            },
+          });
         }
+
+        const triggerNySplashOrNavigate = (targetSystem, delayMs) => {
+          if (eligibleNySplash) {
+            if (!isNyPreview) {
+              try {
+                localStorage.setItem(localSeenKey, 'true');
+              } catch {
+                // ignore storage errors
+              }
+              api.put('/api/auth/new-year-seen').catch(() => {});
+            }
+            setCanShowNySplash(false);
+            setNySplashTarget(targetSystem);
+          } else {
+            setLoginStep('success');
+            setTimeout(() => navigate(ROUTE_MAP[targetSystem]), delayMs);
+          }
+        };
 
         // 3. Navigate appropriately
         if (allowed.length === 1) {
           const target = allowed[0];
           setSelectedSystem(target);
           localStorage.setItem('activeSystem', target);
-          setLoginStep('success');
-          setTimeout(() => navigate(ROUTE_MAP[target]), 1000);
+          triggerNySplashOrNavigate(target, 1000);
         } else {
           setAllowedSystems(allowed);
           setLoginStep('select');
@@ -360,8 +407,23 @@ export default function Login() {
   const handleSystemSelection = (system) => {
     setSelectedSystem(system);
     localStorage.setItem('activeSystem', system);
-    setLoginStep('success');
-    setTimeout(() => navigate(ROUTE_MAP[system]), 950);
+    if (canShowNySplash) {
+      const isNyPreview = new URLSearchParams(location.search).get('previewNewYear') === '1';
+      if (!isNyPreview) {
+        const displayName = loggedInUser.name || localStorage.getItem('username') || 'user';
+        try {
+          localStorage.setItem(`ums_ny2027_seen_${displayName.toLowerCase()}`, 'true');
+        } catch {
+          // ignore storage errors
+        }
+        api.put('/api/auth/new-year-seen').catch(() => {});
+      }
+      setCanShowNySplash(false);
+      setNySplashTarget(system);
+    } else {
+      setLoginStep('success');
+      setTimeout(() => navigate(ROUTE_MAP[system]), 950);
+    }
   };
 
   const handleSwitchAccount = () => {
@@ -409,7 +471,7 @@ export default function Login() {
         <div className="flex items-center gap-4 sm:gap-5">
           <div
             className={`relative w-16 h-16 sm:w-20 sm:h-20 rounded-2xl sm:rounded-3xl bg-white/95 border shadow-[0_8px_24px_-6px_rgba(27,106,49,0.22)] flex items-center justify-center p-2 shrink-0 ${
-              christmasMode ? 'border-[#EAB308]/70 xmas-gold-sparkle' : 'border-[#DCFCE7]'
+              isSeasonalActive ? 'border-[#EAB308]/70 xmas-gold-sparkle' : 'border-[#DCFCE7]'
             }`}
           >
             <SantaHatBadge className="-top-3.5 -left-3.5 w-9 h-9 sm:w-10 sm:h-10" />
@@ -438,7 +500,11 @@ export default function Login() {
           <div className="hidden xl:flex items-center gap-2 bg-[#FEFCE8]/90 border border-[#FEF08A] rounded-full px-4 py-1.5 shadow-sm">
             <Leaf className="w-4 h-4 text-[#1B6A31]" />
             <span className="text-xs font-bold text-[#14532D]">
-              {christmasMode ? '🎄 Season’s Greetings • Tea Portal' : 'Modern Tea Operations Portal'}
+              {christmasMode
+                ? '🎄 Season’s Greetings • Tea Portal'
+                : newYearMode
+                ? '✨ Happy New Year 2027 • Tea Portal'
+                : 'Modern Tea Operations Portal'}
             </span>
           </div>
         </div>
@@ -799,6 +865,15 @@ export default function Login() {
           © {new Date().getFullYear()} Athukorala Group • Unified Management System
         </p>
       </footer>
+
+      {nySplashTarget && (
+        <NewYear2027Splash
+          username={loggedInUser.name || 'Team Member'}
+          sectionTitle={(SECTION_META[nySplashTarget] || SECTION_META.factory).title}
+          durationMs={10000}
+          onComplete={() => navigate(ROUTE_MAP[nySplashTarget])}
+        />
+      )}
     </div>
   );
 }

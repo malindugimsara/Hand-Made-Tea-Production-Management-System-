@@ -322,3 +322,108 @@ export const getAdminExecutiveOverview = async (req, res) => {
     res.status(500).json({ message: 'Failed to load executive overview.' });
   }
 };
+
+export const getYearInReview = async (req, res) => {
+  try {
+    const rawYear = Number(req.query.year) || 2026;
+    const year = Math.min(2100, Math.max(2000, rawYear));
+    const startDate = new Date(Date.UTC(year, 0, 1, 0, 0, 0, 0));
+    const endDate = new Date(Date.UTC(year, 11, 31, 23, 59, 59, 999));
+    const yearRegex = new RegExp(`^${year}-`);
+    const dateRange = { date: { $gte: startDate, $lte: endDate } };
+
+    const [
+      hmProdAgg,
+      hmGlAgg,
+      hmSalesAgg,
+      factoryAgg,
+      pkLocalAgg,
+      pkCenterAgg,
+      lsOutAgg,
+      lsIssueAgg,
+    ] = await Promise.all([
+      Production.aggregate([
+        { $match: dateRange },
+        { $group: { _id: null, madeTeaKg: { $sum: '$madeTeaWeight' }, batches: { $sum: 1 } } },
+      ]),
+      GreenLeaf.aggregate([
+        { $match: dateRange },
+        { $group: { _id: null, greenLeafKg: { $sum: '$selectedWeight' } } },
+      ]),
+      SellingDetails.aggregate([
+        { $match: dateRange },
+        { $unwind: { path: '$records', preserveNullAndEmptyArrays: false } },
+        { $group: { _id: null, salesLkr: { $sum: '$records.totalLkr' } } },
+      ]),
+      FactoryLog.aggregate([
+        { $match: dateRange },
+        {
+          $group: {
+            _id: null,
+            madeTeaKg: { $sum: '$madeTea.today' },
+            dispatchedKg: { $sum: '$dispatch' },
+            localSaleKg: { $sum: '$localSaleAndGratis' },
+            days: { $sum: 1 },
+          },
+        },
+      ]),
+      LocalSale.aggregate([
+        { $match: dateRange },
+        { $group: { _id: null, qtyKg: { $sum: '$totalQtyKg' } } },
+      ]),
+      TeaCenterIssue.aggregate([
+        { $match: dateRange },
+        { $group: { _id: null, qtyKg: { $sum: '$totalQtyKg' } } },
+      ]),
+      DailySummary.aggregate([
+        { $match: { date: yearRegex } },
+        { $unwind: { path: '$items', preserveNullAndEmptyArrays: false } },
+        { $group: { _id: null, qtyKg: { $sum: '$items.out' } } },
+      ]),
+      IssueTypeSummary.aggregate([
+        { $match: { date: yearRegex } },
+        { $unwind: { path: '$items', preserveNullAndEmptyArrays: false } },
+        { $group: { _id: null, qtyKg: { $sum: '$items.out' } } },
+      ]),
+    ]);
+
+    const handmadeMadeTeaKg = round2(hmProdAgg[0]?.madeTeaKg);
+    const handmadeBatches = Number(hmProdAgg[0]?.batches) || 0;
+    const handmadeGreenLeafKg = round2(hmGlAgg[0]?.greenLeafKg);
+    const handmadeSalesLkr = round2(hmSalesAgg[0]?.salesLkr);
+
+    const factoryMadeTeaKg = round2(factoryAgg[0]?.madeTeaKg);
+    const factoryDispatchedKg = round2(factoryAgg[0]?.dispatchedKg);
+    const factoryLocalSaleKg = round2(factoryAgg[0]?.localSaleKg);
+    const factoryActiveDays = Number(factoryAgg[0]?.days) || 0;
+
+    const packingLocalSaleKg = round2(pkLocalAgg[0]?.qtyKg);
+    const packingTeaCenterKg = round2(pkCenterAgg[0]?.qtyKg);
+    const packingTotalDispatchedKg = round2(packingLocalSaleKg + packingTeaCenterKg);
+
+    const localSaleNetKg = round2(
+      Math.max(0, (Number(lsOutAgg[0]?.qtyKg) || 0) - (Number(lsIssueAgg[0]?.qtyKg) || 0))
+    );
+
+    res.status(200).json({
+      year,
+      handmadeMadeTeaKg,
+      handmadeBatches,
+      handmadeGreenLeafKg,
+      handmadeSalesLkr,
+      factoryMadeTeaKg,
+      factoryDispatchedKg,
+      factoryLocalSaleKg,
+      factoryActiveDays,
+      packingLocalSaleKg,
+      packingTeaCenterKg,
+      packingTotalDispatchedKg,
+      localSaleNetKg,
+      totalTeaProducedKg: round2(handmadeMadeTeaKg + factoryMadeTeaKg),
+      totalDispatchedKg: round2(factoryDispatchedKg + packingTotalDispatchedKg),
+    });
+  } catch (error) {
+    console.error('Year In Review Error:', error);
+    res.status(500).json({ message: 'Failed to load year in review data.' });
+  }
+};

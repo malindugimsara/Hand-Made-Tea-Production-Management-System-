@@ -3,6 +3,19 @@
 /* ADD THIS LINE FOR DARK MODE TOGGLE */
 @variant dark (&:is(.dark *));
 @layer base {
+  :root {
+    color-scheme: light;
+  }
+
+  .dark {
+    color-scheme: dark;
+  }
+
+  .dark select option {
+    background-color: #18181b;
+    color: #f4f4f5;
+  }
+
   /* This targets date, month, week, and time inputs when in dark mode */
   .dark input[type="date"]::-webkit-calendar-picker-indicator,
   .dark input[type="month"]::-webkit-calendar-picker-indicator,
@@ -113,6 +126,65 @@
 
 .xmas-gold-sparkle {
   animation: xmas-gold-border-pulse 3.2s ease-in-out infinite;
+}
+
+/* ─────────────────────────────────────────────────────────────
+   NEW YEAR 2027 CELEBRATION ANIMATIONS (Pure CSS, GPU-only)
+   ───────────────────────────────────────────────────────────── */
+@keyframes ny-sparkle-float {
+  0% {
+    transform: translate3d(0, -6vh, 0) rotate(0deg) scale(0.85);
+    opacity: 0;
+  }
+  12% {
+    opacity: var(--sparkle-opacity, 0.85);
+  }
+  50% {
+    transform: translate3d(var(--sparkle-drift, 16px), 48vh, 0) rotate(140deg) scale(1.08);
+    opacity: var(--sparkle-opacity, 0.85);
+  }
+  88% {
+    opacity: var(--sparkle-opacity, 0.72);
+  }
+  100% {
+    transform: translate3d(calc(var(--sparkle-drift, 16px) * -0.4), 104vh, 0) rotate(300deg) scale(0.9);
+    opacity: 0;
+  }
+}
+
+@keyframes ny-shimmer-slide {
+  0% {
+    background-position: 0% 50%;
+  }
+  100% {
+    background-position: 200% 50%;
+  }
+}
+
+.ny-sparkle-particle {
+  position: fixed;
+  top: -5vh;
+  pointer-events: none;
+  user-select: none;
+  will-change: transform, opacity;
+  animation-name: ny-sparkle-float;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+
+.ny-shimmer-bar {
+  background: linear-gradient(
+    90deg,
+    #14532D 0%,
+    #1B6A31 20%,
+    #FACC15 45%,
+    #FEF08A 50%,
+    #EAB308 55%,
+    #1B6A31 80%,
+    #14532D 100%
+  );
+  background-size: 200% 100%;
+  animation: ny-shimmer-slide 5.5s linear infinite;
 }
 
 /* Keep browser autofill styling cohesive on frosted dark-green inputs */

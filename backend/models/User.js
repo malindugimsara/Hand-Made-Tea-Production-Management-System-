@@ -26,6 +26,11 @@ const UserSchema = new mongoose.Schema({
   tokenVersion: {
     type: Number,
     default: 0
+  },
+
+  seenNewYearGreetingYear: {
+    type: Number,
+    default: 0
   }
 }, { timestamps: true }); 
 

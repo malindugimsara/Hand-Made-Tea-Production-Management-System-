@@ -74,6 +74,11 @@ import {
   SidebarChristmasAccent,
   SnowToggleButton,
 } from '@/components/christmas/ChristmasEffects';
+import DefaultThemeSelector, {
+  clearAuthPreservingPrefs,
+  resolveInitialDarkMode,
+} from '@/components/DefaultThemeSelector';
+import { useTokenExpiryLogout } from '@/hooks/useTokenExpiry';
 
 // --- NEW ROLE-BASED DATA CONFIGURATION FOR MANUFACTURER ---
 const DATA = {
@@ -167,7 +172,7 @@ export default function ManufacturerDashboardLayout() {
   const navigate = useNavigate();
   const location = useLocation();
   const isMobile = useIsMobile();
-  const { christmasMode } = useChristmas();
+  const { isSeasonalActive } = useChristmas();
 
   // --- SEARCH BAR STATE ---
   const [searchQuery, setSearchQuery] = React.useState('');
@@ -185,13 +190,9 @@ export default function ManufacturerDashboardLayout() {
   const [isDark, setIsDark] = React.useState(false);
 
   React.useEffect(() => {
-    const savedTheme = localStorage.getItem('theme');
-    const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
-
-    if (savedTheme === 'dark' || (!savedTheme && prefersDark)) {
-      document.documentElement.classList.add('dark');
-      setIsDark(true);
-    }
+    const initialDark = resolveInitialDarkMode();
+    document.documentElement.classList.toggle('dark', initialDark);
+    setIsDark(initialDark);
   }, []);
 
   const toggleTheme = () => {
@@ -235,50 +236,12 @@ export default function ManufacturerDashboardLayout() {
   const currentModule = accessibleModules.find(mod => location.pathname.startsWith(mod.path)) || accessibleModules[0];
 
   const handleLogout = () => {
-    localStorage.clear();
+    clearAuthPreservingPrefs();
     navigate('/', { replace: true });
   };
 
   // 💡 NEW: AUTO LOGOUT LOGIC (Token Expiration Check)
-  React.useEffect(() => {
-    const checkTokenExpiry = () => {
-      const token = localStorage.getItem('token');
-      
-      if (!token) {
-        handleAutoLogout();
-        return;
-      }
-
-      try {
-        const payload = JSON.parse(atob(token.split('.')[1]));
-        const expiryTime = payload.exp * 1000; 
-        const currentTime = Date.now();
-
-        if (currentTime >= expiryTime) {
-          handleAutoLogout();
-        } else {
-          const timeRemaining = expiryTime - currentTime;
-          
-          const timeoutId = setTimeout(() => {
-            handleAutoLogout();
-          }, timeRemaining);
-
-          return () => clearTimeout(timeoutId); // Cleanup function
-        }
-      } catch (error) {
-        console.error("Invalid token format", error);
-        handleAutoLogout();
-      }
-    };
-
-    const handleAutoLogout = () => {
-      localStorage.clear();
-      toast.error("Session Expired. Please login again.");
-      navigate('/', { replace: true });
-    };
-
-    checkTokenExpiry();
-  }, [navigate]);
+  useTokenExpiryLogout();
 
   // NEW: URL-based access control (evaluate allowedPages)
   const allowedPages = React.useMemo(() => {
@@ -413,13 +376,13 @@ export default function ManufacturerDashboardLayout() {
           className="border-none !bg-[#f2fcf5] dark:!bg-zinc-950 !opacity-100 z-[60] transition-[width] duration-300 ease-in-out"
         >
           <FairyLightsStrip count={8} className="pt-0.5" />
-          <SidebarHeader className={christmasMode ? 'pt-2 pb-2 px-4' : 'pt-6 pb-2 px-4'}>
+          <SidebarHeader className={isSeasonalActive ? 'pt-2 pb-2 px-4' : 'pt-6 pb-2 px-4'}>
             <SidebarMenu>
               <SidebarMenuItem>
                 <SidebarMenuButton
                   size="lg"
                   className={`relative hover:bg-white/50 dark:hover:bg-zinc-900 cursor-default rounded-2xl transition-all duration-300 !overflow-visible ${
-                    christmasMode ? 'bg-white/85 dark:bg-zinc-900/85 border border-[#EAB308]/60 xmas-gold-sparkle' : ''
+                    isSeasonalActive ? 'bg-white/85 dark:bg-zinc-900/85 border border-[#EAB308]/60 xmas-gold-sparkle' : ''
                   }`}
                 >
                   <SidebarChristmasAccent />
@@ -759,6 +722,8 @@ export default function ManufacturerDashboardLayout() {
                     </div>
                   </DropdownMenuLabel>
                   <DropdownMenuSeparator className="bg-gray-100 dark:bg-zinc-800 my-1" />
+
+                  <DefaultThemeSelector onThemeApplied={setIsDark} />
 
                   <DropdownMenuItem
                     onClick={handleLogout}
