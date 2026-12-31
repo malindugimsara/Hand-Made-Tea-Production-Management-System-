@@ -127,16 +127,34 @@ export function ChristmasProvider({ children }) {
       setSeasonalTheme(nextTheme);
 
       try {
-        const res = await api.put('/api/system-settings/seasonal-theme', { theme: nextTheme });
-        const data = await res.json().catch(() => ({}));
+        let res = await api.put('/api/system-settings/seasonal-theme', { theme: nextTheme });
+        let data = await res.json().catch(() => ({}));
+
+        // Fallback to legacy endpoint for normal/christmas if backend hasn't redeployed yet
+        if (res.status === 404 && (nextTheme === 'normal' || nextTheme === 'christmas')) {
+          res = await api.put('/api/system-settings/christmas-mode', {
+            enabled: nextTheme === 'christmas',
+          });
+          data = await res.json().catch(() => ({}));
+        }
 
         if (!res.ok) {
           setSeasonalTheme(previous);
-          toast.error(data.message || 'Failed to update seasonal theme.');
+          toast.error(
+            res.status === 404
+              ? 'Backend server redeploy/restart required for New Year 2027 theme.'
+              : data.message || 'Failed to update seasonal theme.'
+          );
           return false;
         }
 
-        const confirmed = VALID_THEMES.includes(data.seasonalTheme) ? data.seasonalTheme : nextTheme;
+        const confirmed = VALID_THEMES.includes(data.seasonalTheme)
+          ? data.seasonalTheme
+          : typeof data.christmasMode === 'boolean'
+          ? data.christmasMode
+            ? 'christmas'
+            : 'normal'
+          : nextTheme;
         setSeasonalTheme(confirmed);
         syncLocalCache(confirmed);
 
